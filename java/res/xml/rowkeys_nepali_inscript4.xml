@@ -26,7 +26,8 @@
             <!--X ँ DEVANAGARI SIGN CANDRABINDU-->
             <Key
                 latin:keySpec="&#x0901;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0950;" />
             <!--C ण DEVANAGARI LETTER NNA-->
             <Key
                 latin:keySpec="&#x0923;"
@@ -42,13 +43,14 @@
                 latin:keySpec="&#x0936;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
             <Key
-                latin:keySpec="&lt;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x0937;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&lt;" />
             <!--\> । DEVANAGARI DANDA-->
             <Key
                 latin:keySpec="&#x0964;"
-                latin:moreKeys="&gt;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:moreKeys="&#x093D;,&gt;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
             <!--\? य़ DEVANAGARI LETTER YYA-->
             <Key
                 latin:keySpec="\?"
@@ -60,7 +62,8 @@
             <!--x ं DEVANAGARI SIGN ANUSVARA-->
             <Key
                 latin:keySpec="&#x0902;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0971;" />
             <!--c म DEVANAGARI LETTER MA-->
             <Key
                 latin:keySpec="&#x092E;"
@@ -83,11 +86,12 @@
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
             <Key
                 latin:keySpec=","
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <Key
-                latin:keySpec="!text/keyspec_period"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
-                latin:moreKeys=".,!text/morekeys_period" />
+                latin:moreKeys="&#x0970;" />
+            <Key
+                latin:keySpec="."
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0965;,!text/morekeys_period" />
             <!--/ य DEVANAGARI LETTER YA-->
             <Key
                 latin:keySpec="&#x092F;"

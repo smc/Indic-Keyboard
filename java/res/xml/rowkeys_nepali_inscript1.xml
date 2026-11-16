@@ -29,13 +29,13 @@
             <Key
                 latin:keySpec="!text/keyspec_symbols_1"
                 latin:additionalMoreKeys="!text/additional_morekeys_symbols_1"
-                latin:moreKeys="!text/morekeys_symbols_1"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:moreKeys="!icon/zwj_key|&#x200D;,!text/morekeys_symbols_1"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
             <Key
                 latin:keySpec="!text/keyspec_symbols_2"
                 latin:additionalMoreKeys="!text/additional_morekeys_symbols_2"
-                latin:moreKeys="!text/morekeys_symbols_2"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:moreKeys="!icon/zwnj_key|&#x200C;,!text/morekeys_symbols_2"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
             <Key
                 latin:keySpec="!text/keyspec_symbols_3"
                 latin:additionalMoreKeys="!text/additional_morekeys_symbols_3"
@@ -44,8 +44,8 @@
             <Key
                 latin:keySpec="!text/keyspec_symbols_4"
                 latin:additionalMoreKeys="!text/additional_morekeys_symbols_4"
-                latin:moreKeys="!text/morekeys_symbols_4"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:moreKeys="&#x20B9;,!text/morekeys_symbols_4"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
             <Key
                 latin:keySpec="!text/keyspec_symbols_5"
                 latin:additionalMoreKeys="!text/additional_morekeys_symbols_5"
@@ -82,8 +82,8 @@
                 latin:keyLabelFlags="fontNormal" />
             <Key
                 latin:keySpec="&#x0943;"
-                latin:moreKeys="="
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:moreKeys="&#x0944;,="
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
         </case>
         <default>
             <Key
@@ -97,23 +97,29 @@
                 latin:keySpec="\@"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
             <Key
-                latin:keySpec="\#"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x094D;&#x0930;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="\#" />
             <Key
-                latin:keySpec="&#x20b9;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x0930;&#x094D;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x20B9;" />
             <Key
-                latin:keySpec="%"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x091C;&#x094D;&#x091E;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="\%" />
             <Key
-                latin:keySpec="^"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x0924;&#x094D;&#x0930;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="^" />
             <Key
-                latin:keySpec="&amp;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x0915;&#x094D;&#x0937;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&amp;" />
             <Key
-                latin:keySpec="*"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x0936;&#x094D;&#x0930;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="*" />
             <Key
                 latin:keySpec="("
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
@@ -125,11 +131,11 @@
                 latin:keySpec="&#x0903;"
                 latin:moreKeys="_"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--\+ ृ DEVANAGARI VOWEL SIGN VOCALIC R-->
+            <!--+ ऋ DEVANAGARI LETTER VOCALIC R-->
             <Key
-                latin:keySpec="&#x0943;"
-                latin:moreKeys="+, &#x00B1;,&#x00D7;,&#x00F7;,&#x221A;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x090B;"
+                latin:moreKeys="&#x0960;,+,&#x00B1;,&#x00D7;,&#x00F7;,&#x221A;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
         </default>
     </switch>
 </merge>

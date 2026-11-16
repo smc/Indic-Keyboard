@@ -37,7 +37,8 @@
             <!--F इ DEVANAGARI LETTER I-->
             <Key
                 latin:keySpec="&#x0907;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x090C;" />
             <!--G उ DEVANAGARI LETTER U-->
             <Key
                 latin:keySpec="&#x0909;"
@@ -46,9 +47,9 @@
             <Key
                 latin:keySpec="&#x092B;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--J द्य  -->
+            <!--J ऱ DEVANAGARI LETTER RRA-->
             <Key
-                latin:keySpec="&#x0926;"
+                latin:keySpec="&#x0931;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
             <!--K ख DEVANAGARI LETTER KHA-->
             <Key
@@ -78,15 +79,18 @@
             <!--s े DEVANAGARI VOWEL SIGN E-->
             <Key
                 latin:keySpec="&#x0947;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0945;" />
             <!--d ् DEVANAGARI SIGN VIRAMA-->
             <Key
                 latin:keySpec="&#x094D;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0952;" />
             <!--f ि DEVANAGARI VOWEL SIGN I-->
             <Key
                 latin:keySpec="&#x093F;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0962;" />
             <!--g ु DEVANAGARI VOWEL SIGN U-->
             <Key
                 latin:keySpec="&#x0941;"
@@ -107,10 +111,11 @@
             <Key
                 latin:keySpec="&#x0924;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--;-->
+            <!--; च DEVANAGARI LETTER CA-->
             <Key
-                latin:keySpec=";"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x091A;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys=";" />
             <!--' ट DEVANAGARI LETTER TTA-->
             <Key
                 latin:keySpec="&#x091F;"

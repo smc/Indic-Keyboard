@@ -37,7 +37,8 @@
             <!--R ई DEVANAGARI LETTER II-->
             <Key
                 latin:keySpec="&#x0908;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0961;" />
             <!--T ऊ DEVANAGARI LETTER UU-->
             <Key
                 latin:keySpec="&#x090A;"
@@ -62,11 +63,11 @@
             <Key
                 latin:keySpec="&#x091D;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--\{ ञ DEVANAGARI LETTER NYA-->
+            <!--{ ढ DEVANAGARI LETTER DDHA-->
             <Key
-                latin:keySpec="{"
+                latin:keySpec="&#x0922;"
                 latin:moreKeys="{"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint" />
             <!--\} ञ DEVANAGARI LETTER NYA-->
             <Key
                 latin:keySpec="&#x091E;"
@@ -91,11 +92,13 @@
             <!--e ा DEVANAGARI VOWEL SIGN AA-->
             <Key
                 latin:keySpec="&#x093E;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0951;" />
             <!--r ी DEVANAGARI VOWEL SIGN II-->
             <Key
                 latin:keySpec="&#x0940;"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="&#x0963;" />
             <!--t ू DEVANAGARI VOWEL SIGN UU-->
             <Key
                 latin:keySpec="&#x0942;"
@@ -120,14 +123,16 @@
             <Key
                 latin:keySpec="&#x091C;"
                 latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--\[-->
+            <!--[ ड DEVANAGARI LETTER DDA-->
             <Key
-                latin:keySpec="["
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
-            <!--\]-->
+                latin:keySpec="&#x0921;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="[" />
+            <!--] ़ DEVANAGARI SIGN NUKTA-->
             <Key
-                latin:keySpec="]"
-                latin:keyLabelFlags="fontNormal|followKeyLetterRatio" />
+                latin:keySpec="&#x093C;"
+                latin:keyLabelFlags="fontNormal|followKeyLetterRatio|hasPopupHint"
+                latin:moreKeys="]" />
             <!--\\ ॄ DEVANAGARI VOWEL SIGN VOCALIC RR-->
             <Key
                 latin:keySpec="&#x0944;"
