@@ -12,5 +12,5 @@
     <string name="voice_prompt_message">Download once to speak offline. Your audio stays on this phone. Downloads are unavailable in this preview.</string>
     <string name="voice_not_now">Not now</string>
     <string name="voice_system_input">Use system voice input</string>
-    <string name="about_voice_typing">English voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> (Moonshine Small, MIT). Hindi, Kannada, Malayalam and Telugu voice typing by <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Adalat AI</a> (Koyal 120M, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</string>
+    <string name="about_voice_typing">Voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> and <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Koyal</a>.</string>
 </resources>
