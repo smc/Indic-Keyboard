@@ -1,0 +1,23 @@
+Koyal Malayalam ASR 120M, Adalat AI, CC BY 4.0.
+https://huggingface.co/adalat-ai/koyal-ml-120m-1.0
+ONNX INT8 export by Adalat AI, unchanged by this app:
+https://huggingface.co/adalat-ai/koyal-ml-120m-1.0-onnx/tree/ed18dec018d95dd099ce22dbd6e951dd1e28bf55
+License: https://creativecommons.org/licenses/by/4.0/
+
+The encoder is initialized from AI4Bharat's MIT-licensed MahaDhwani.
+References requested by the original model card:
+Bhogale et al., Towards Bringing Parity in Pretraining Datasets for Low-resource
+Indian Languages, ICASSP 2025, DOI 10.1109/ICASSP49660.2025.10888018.
+Manohar et al., SCRIBE: Diagnostic Evaluation and Rich Transcription Models
+for Indic ASR, arXiv:2605.20712.
+
+The small nemo80.onnx frontend is from onnx-asr 0.10.2, by Ilya Stupakov,
+MIT license (included in LICENSE-onnx-asr.txt).
+
+Speech detection: Silero VAD, Copyright (c) 2020-present Silero Team, MIT license.
+See SILERO-LICENSE.txt, https://github.com/snakers4/silero-vad
+Pinned revision: 066409f3d9db45a30d21dfcbf9147826ffdd7052
+Upstream file: src/silero_vad/data/silero_vad_16k_op15.onnx
+Bundled file: silero-vad-16k.onnx (1,289,603 bytes)
+SHA-256: 7ed98ddbad84ccac4cd0aeb3099049280713df825c610a8ed34543318f1b2c49
+The ONNX graph is unmodified. Java streaming wrapper and endpoint policy are implemented here.

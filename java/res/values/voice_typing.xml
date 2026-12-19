@@ -16,6 +16,6 @@
     <string name="voice_failed">Could not install voice typing. Check your connection and free space.</string>
     <string name="voice_retry">Retry</string>
     <string name="voice_remove">Remove voice typing for %1$s? Your dictionary and layouts will stay installed.</string>
-    <string name="voice_ready">Voice pack installed. Dictation is not available in this build yet.</string>
+    <string name="voice_ready">Voice pack installed. Tap the keyboard microphone to start dictating.</string>
     <string name="voice_background">Voice downloads continue in the background. Manage them in Languages.</string>
 </resources>

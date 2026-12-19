@@ -916,6 +916,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onDestroy() {
+        if (mLocalVoice != null) mLocalVoice.destroy();
         mClipboardHistoryManager.stopListening();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -1044,6 +1045,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        cancelLocalVoice();
         dismissVoicePrompt();
         if (mLanguagePacksDeferred) {
             ensureLanguagePacksForEnabledSubtypes();
@@ -1062,6 +1064,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        cancelLocalVoice();
         dismissVoicePrompt();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
@@ -1071,6 +1074,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onFinishInput() {
+        cancelLocalVoice();
         mHandler.onFinishInput();
     }
 
@@ -1092,6 +1096,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
+        cancelLocalVoice();
         dismissVoicePrompt();
         // Note that the calling sequence of onCreate() and onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different thread.
@@ -1316,6 +1321,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onWindowHidden() {
+        cancelLocalVoice();
         dismissVoicePrompt();
         super.onWindowHidden();
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -1361,6 +1367,8 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     public void onUpdateSelection(final int oldSelStart, final int oldSelEnd,
             final int newSelStart, final int newSelEnd,
             final int composingSpanStart, final int composingSpanEnd) {
+        if (mLocalVoice != null && (oldSelStart != newSelStart || oldSelEnd != newSelEnd))
+            mLocalVoice.selectionChanged(newSelStart, newSelEnd);
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd,
                 composingSpanStart, composingSpanEnd);
         if (DebugFlags.DEBUG_ENABLED) {
@@ -1369,6 +1377,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
                     + ", cs=" + composingSpanStart + ", ce=" + composingSpanEnd);
         }
 
+        if (mLocalVoice != null && mLocalVoice.isActive()) return;
         // This call happens whether our view is displayed or not, but if it's not then we should
         // not attempt recorrection. This is true even with a hardware keyboard connected: if the
         // view is not displayed we have no means of showing suggestions anyway, and if it is then
@@ -1779,6 +1788,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     @Override
     public void onCodeInput(final int codePoint, final int x, final int y,
             final boolean isKeyRepeat) {
+        cancelLocalVoice();
         // TODO: this processing does not belong inside LatinIME, the caller should be doing this.
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (codePoint == Constants.CODE_FUNCTION_MENU) {
@@ -1859,6 +1869,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     // Called from PointerTracker through the KeyboardActionListener interface
     @Override
     public void onTextInput(final String rawText) {
+        if (mLocalVoice == null || !mLocalVoice.isInserting()) cancelLocalVoice();
         if (mEmojiSearchController != null && mEmojiSearchController.isActive()) {
             mEmojiSearchController.handleTextInput(rawText);
             return;
@@ -1877,6 +1888,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onStartBatchInput() {
+        cancelLocalVoice();
         if (mEmojiSearchController != null && mEmojiSearchController.isActive()) {
             return;
         }
@@ -2445,6 +2457,11 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             return true;
         }
 
+        final String code = locale.getLanguage();
+        if (VoiceDownloads.state(code).getInstalled() > 0) {
+            launchLocalVoice(code);
+            return true;
+        }
         final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(pickerDialogContext());
         builder.setTitle(getString(R.string.voice_prompt_title, locale.getDisplayLanguage()))
                 .setMessage(R.string.voice_prompt_message)
@@ -2456,7 +2473,6 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         }
         final androidx.appcompat.app.AlertDialog prompt = builder.create();
         prompt.getWindow().setGravity(Gravity.BOTTOM);
-        final String code = locale.getLanguage();
         final Runnable refresh = () -> {
             final VoiceDownloads.State state = VoiceDownloads.state(code);
             final boolean installed = state.getInstalled() > 0;
@@ -2718,6 +2734,53 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
             return value.data;
         }
         return context.getResources().getColor(value.resourceId);
+    }
+
+    private org.smc.inputmethod.indic.voice.LocalVoiceInput mLocalVoice;
+
+    private void cancelLocalVoice() {
+        if (mLocalVoice != null) mLocalVoice.cancel();
+    }
+
+    private void setLocalVoiceScreenAwake(boolean awake) {
+        // Scoped to the visible IME window: no wake lock, permission or system timeout change.
+        final android.app.Dialog dialog = getWindow();
+        final android.view.Window window = dialog == null ? null : dialog.getWindow();
+        if (window == null) return;
+        if (awake) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    private void launchLocalVoice(String code) {
+        if (mSuggestionStripView == null) return;
+        if (mLocalVoice == null) mLocalVoice = new org.smc.inputmethod.indic.voice.LocalVoiceInput(this,
+                new org.smc.inputmethod.indic.voice.LocalVoiceInput.Host() {
+            public EditorInfo editor() { return getCurrentInputEditorInfo(); }
+            public android.view.inputmethod.InputConnection connection() { return getCurrentInputConnection(); }
+            public void status(String text, boolean canStop, Runnable stop, Runnable cancel) { }
+            public void toolbar(org.smc.inputmethod.indic.voice.LocalVoiceInput.State state, Runnable stop, Runnable pause) {
+                setLocalVoiceScreenAwake(state != org.smc.inputmethod.indic.voice.LocalVoiceInput.State.PAUSED
+                        && state != org.smc.inputmethod.indic.voice.LocalVoiceInput.State.FINISHING);
+                if (mSuggestionStripView != null) mSuggestionStripView.showLocalVoiceStatus(state,stop,pause);
+            }
+            public void level(float level) {
+                if (mSuggestionStripView != null) mSuggestionStripView.setLocalVoiceLevel(level);
+            }
+            public void prepareComposition() { mInputLogic.finishInput(); }
+            public void compositionEnded() {
+                android.view.inputmethod.InputConnection c=getCurrentInputConnection();
+                if(c==null)return;
+                android.view.inputmethod.ExtractedText t=c.getExtractedText(new android.view.inputmethod.ExtractedTextRequest(),0);
+                if(t!=null)mInputLogic.mConnection.resetCachesUponCursorMoveAndReturnSuccess(
+                        t.startOffset+t.selectionStart,t.startOffset+t.selectionEnd,false);
+            }
+            public void hideStatus() {
+                setLocalVoiceScreenAwake(false);
+                if (mSuggestionStripView != null) mSuggestionStripView.hideLocalVoiceStatus();
+            }
+            public void insert(String text) { onTextInput(text); }
+        });
+        mLocalVoice.start(code);
     }
 
     private void showSubtypeSelectorAndSettings() {

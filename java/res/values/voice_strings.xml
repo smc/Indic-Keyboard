@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_stop">Stop voice typing</string>
+    <string name="voice_pause">Pause microphone</string>
+    <string name="voice_resume">Resume microphone</string>
+    <string name="voice_paused">Mic paused</string>
+    <string name="voice_finishing">Finishing…</string>
+    <string name="voice_listening">Listening</string>
+    <string name="voice_speaking">Speech detected</string>
+    <string name="voice_processing">Listening and transcribing</string>
+    <string name="voice_permission_needed">Allow microphone access in Android app settings to use voice typing.</string>
+</resources>

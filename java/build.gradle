@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 allprojects {
     repositories {
         google()
@@ -22,6 +23,8 @@ base {
 }
 
 dependencies {
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
     implementation 'androidx.core:core:1.9.0'
     implementation 'androidx.core:core-ktx:1.9.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
@@ -43,6 +46,8 @@ ext.versionCodeOffsets = ['arm64-v8a': 1, 'armeabi-v7a': 0]
 
 android {
     compileSdk = 37
+    ndkVersion = "29.0.14206865"
+    externalNativeBuild { ndkBuild { path file("native/Android.mk") } }
     namespace = 'com.android.inputmethod.latin'
 
     kotlin {
@@ -51,10 +56,14 @@ android {
 
     defaultConfig {
         applicationId = "org.smc.inputmethod.indic"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 21
         targetSdk = 37
         versionCode = 220
         versionName = "4.0.1"
+        // Allow a non-debuggable, locally signed build to exercise voice typing.
+        buildConfigField "boolean", "VOICE_PACK_PREVIEW",
+                providers.gradleProperty("voicePackPreview").orElse("false").get().toBoolean().toString()
     }
 
     buildFeatures {
@@ -100,6 +109,11 @@ android {
             manifest.srcFile 'offline/AndroidManifest.xml'
             assets.srcDirs = ['offline/assets']
         }
+        online {
+            manifest.srcFile 'online/AndroidManifest.xml'
+            assets.srcDirs = ['online/assets']
+            jniLibs.srcDir layout.buildDirectory.dir("ortNative/jni").get().asFile
+        }
         androidTest.setRoot('tests')
         test.setRoot('unitTests')
     }
@@ -143,4 +157,30 @@ androidComponents {
             }
         }
     }
+}
+
+// Both JNI engines use the same full ONNX Runtime. Moonshine's reduced runtime
+// cannot run the Koyal frontend. Extract only native libraries, no Java SDK.
+configurations { ortNative; moonNative }
+dependencies {
+    ortNative 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2@aar'
+    moonNative 'ai.moonshine:moonshine-voice:0.1.6@aar'
+}
+tasks.register('prepareOrtNative', Sync) {
+    from({ zipTree(configurations.ortNative.singleFile) }) {
+        include 'headers/**', 'jni/*/libonnxruntime.so'
+    }
+    from({
+        def aar = configurations.moonNative.singleFile
+        def digest = MessageDigest.getInstance('SHA-256')
+        aar.eachByte(65536) { buffer, count -> digest.update(buffer, 0, count) }
+        if (digest.digest().encodeHex().toString()
+                != '65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d')
+            throw new GradleException('Unexpected Moonshine AAR')
+        zipTree(aar)
+    }) { include 'jni/*/libmoonshine.so' }
+    into layout.buildDirectory.dir('ortNative')
+}
+tasks.configureEach { task ->
+    if (task.name.contains('NdkBuild') || task.name == 'preBuild') task.dependsOn('prepareOrtNative')
 }

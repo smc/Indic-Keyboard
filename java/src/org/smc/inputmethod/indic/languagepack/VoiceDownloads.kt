@@ -45,6 +45,12 @@ object VoiceDownloads {
     }
 
     private fun dir(code: String) = File(app.noBackupFilesDir, "voices/$code")
+    @JvmStatic fun installedDirectory(code: String): File? {
+        if (VoiceTyping.forLanguage(code) == null) return null
+        val version = state(code).installed
+        return if (version > 0) File(dir(code), version.toString()) else null
+    }
+
     private fun pending(code: String) = File(app.noBackupFilesDir, "voice-$code.json")
 
     @JvmStatic fun init(context: Context) {

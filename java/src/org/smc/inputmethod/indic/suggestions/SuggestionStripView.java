@@ -80,6 +80,41 @@ public final class SuggestionStripView extends RelativeLayout implements OnClick
         public void onHardwareKeyboardToggleClicked();
     }
 
+    private boolean mRequestedStripVisible = true;
+    private boolean mRequestedStripFullscreen;
+    private org.smc.inputmethod.indic.voice.VoiceToolbarView mLocalVoicePanel;
+    private final java.util.Map<View,Integer> mVoiceAccessibility = new java.util.HashMap<>();
+
+    public void showLocalVoiceStatus(org.smc.inputmethod.indic.voice.LocalVoiceInput.State state, Runnable stop, Runnable pause) {
+        if (mLocalVoicePanel == null) {
+            mLocalVoicePanel = new org.smc.inputmethod.indic.voice.VoiceToolbarView(getContext());
+            addView(mLocalVoicePanel, new RelativeLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        for (int i=0;i<getChildCount();i++) {
+            View child=getChildAt(i);
+            if (child!=mLocalVoicePanel && !mVoiceAccessibility.containsKey(child)) {
+                mVoiceAccessibility.put(child,child.getImportantForAccessibility());
+                child.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            }
+        }
+        mLocalVoicePanel.setState(state,stop,pause);
+        mLocalVoicePanel.setVisibility(VISIBLE);
+        mLocalVoicePanel.bringToFront();
+        setVisibility(VISIBLE);
+    }
+    public void setLocalVoiceLevel(float level) {
+        if (mLocalVoicePanel != null) mLocalVoicePanel.setLevel(level);
+    }
+    public void hideLocalVoiceStatus() {
+        if (mLocalVoicePanel != null) mLocalVoicePanel.setVisibility(GONE);
+        for (java.util.Map.Entry<View,Integer> item:mVoiceAccessibility.entrySet())
+            item.getKey().setImportantForAccessibility(item.getValue());
+        mVoiceAccessibility.clear();
+        updateVisibility(mRequestedStripVisible, mRequestedStripFullscreen);
+    }
+
     static final boolean DBG = DebugFlags.DEBUG_ENABLED;
     private static final float DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.0f;
     private static final float INCOGNITO_GRAY_OUT_ALPHA = 0.5f;
@@ -343,7 +378,10 @@ public final class SuggestionStripView extends RelativeLayout implements OnClick
     }
 
     public void updateVisibility(final boolean shouldBeVisible, final boolean isFullscreenMode) {
-        final int visibility = shouldBeVisible ? VISIBLE : (isFullscreenMode ? GONE : INVISIBLE);
+        mRequestedStripVisible = shouldBeVisible;
+        mRequestedStripFullscreen = isFullscreenMode;
+        final boolean voiceVisible = mLocalVoicePanel != null && mLocalVoicePanel.getVisibility() == VISIBLE;
+        final int visibility = shouldBeVisible || voiceVisible ? VISIBLE : (isFullscreenMode ? GONE : INVISIBLE);
         setVisibility(visibility);
         updateKeys();
     }
@@ -834,6 +872,7 @@ public final class SuggestionStripView extends RelativeLayout implements OnClick
 
     @Override
     public boolean onInterceptTouchEvent(final MotionEvent me) {
+        if (mLocalVoicePanel != null && mLocalVoicePanel.getVisibility() == VISIBLE) return false;
         if (mStripVisibilityGroup.isShowingImportantNoticeStrip()
                 || mStripVisibilityGroup.isShowingClipboardChipStrip()) {
             return false;
@@ -1043,7 +1082,7 @@ public final class SuggestionStripView extends RelativeLayout implements OnClick
 
         final View rightKey;
         if (!suggestionsActive) {
-            rightKey = null;
+            rightKey = !mToolboxOpen && voiceEnabled ? mVoiceKey : null;
         } else if (moreAvailable && typedWordSuggestions) {
             rightKey = mMoreSuggestionsKey;
         } else if (voiceEnabled) {
