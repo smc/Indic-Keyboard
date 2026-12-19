@@ -115,6 +115,8 @@ public class LanguagePackDownloadManager {
 
     // Active language downloads: downloadId -> scheme.
     private final Map<Long, Pack> active = new HashMap<>();
+    // Main-thread callers share one index request across settings, setup and the IME.
+    private static final List<LanguagePackDownloadManager> indexWaiters = new ArrayList<>();
     private long indexDownloadId = -1;
     private Listener listener;
     private boolean polling;
@@ -182,6 +184,10 @@ public class LanguagePackDownloadManager {
     // ---- Manifest ----
 
     public void loadIndex() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post(this::loadIndex);
+            return;
+        }
         if (BuildConfig.BUNDLED_LANGUAGE_PACKS) {
             io.execute(() -> {
                 try {
@@ -197,9 +203,34 @@ public class LanguagePackDownloadManager {
             });
             return;
         }
+        if (indexWaiters.contains(this)) return;
+        indexWaiters.add(this);
+        if (indexWaiters.size() > 1) return;
+        try {
+            enqueueIndex();
+        } catch (RuntimeException e) {
+            resolveIndex(null);
+        }
+    }
+
+    private void resolveIndex(final List<Pack> packs) {
+        final List<LanguagePackDownloadManager> callers = new ArrayList<>(indexWaiters);
+        indexWaiters.clear();
+        VoiceDownloads.indexFinished(packs != null);
+        for (LanguagePackDownloadManager caller : callers) {
+            if (packs == null) {
+                caller.postError(null, "Could not load language list");
+            } else {
+                caller.maybeRunBootstrap(packs);
+                if (caller.listener != null) caller.listener.onIndexLoaded(packs);
+            }
+        }
+    }
+
+    private void enqueueIndex() {
         final DownloadManager.Request req = new DownloadManager.Request(Uri.parse(INDEX_URL));
         req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN);
-        req.setDestinationInExternalFilesDir(appContext, DL_SUBDIR, "index.json");
+        req.setDestinationInExternalFilesDir(appContext, DL_SUBDIR, "index-" + System.nanoTime() + ".json");
         indexDownloadId = downloadManager.enqueue(req);
         startPolling();
     }
@@ -324,10 +355,20 @@ public class LanguagePackDownloadManager {
             for (int i = 0; i < ids.size(); i++) idArray[i] = ids.get(i);
 
             final DownloadManager.Query q = new DownloadManager.Query().setFilterById(idArray);
+            boolean sawIndex = false;
             try (Cursor c = downloadManager.query(q)) {
                 while (c != null && c.moveToNext()) {
+                    if (c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)) == indexDownloadId) {
+                        sawIndex = true;
+                    }
                     handleRow(c);
                 }
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Download status unavailable", e);
+            }
+            if (!sawIndex && indexDownloadId != -1) {
+                indexDownloadId = -1;
+                resolveIndex(null);
             }
             if (!active.isEmpty() || indexDownloadId != -1) {
                 main.postDelayed(this, 600);
@@ -376,13 +417,10 @@ public class LanguagePackDownloadManager {
             io.execute(() -> {
                 try {
                     final List<Pack> schemes = fetchAndCacheIndex(uri);
-                    maybeRunBootstrap(schemes);
-                    main.post(() -> {
-                        if (listener != null) listener.onIndexLoaded(schemes);
-                    });
+                    main.post(() -> resolveIndex(schemes));
                 } catch (final Exception e) {
                     Log.e(TAG, "index parse failed", e);
-                    postError(null, e.getMessage());
+                    main.post(() -> resolveIndex(null));
                 } finally {
                     downloadManager.remove(id);
                 }
@@ -391,7 +429,7 @@ public class LanguagePackDownloadManager {
             final long id = indexDownloadId;
             indexDownloadId = -1;
             downloadManager.remove(id);
-            postError(null, "Could not load language list");
+            resolveIndex(null);
         }
     }
 
@@ -402,12 +440,14 @@ public class LanguagePackDownloadManager {
             copy(in, bos);
         }
         final byte[] bytes = bos.toByteArray();
-        try (OutputStream os = new FileOutputStream(indexCacheFile())) {
+        final List<Pack> parsed = parseIndexJson(new String(bytes, "UTF-8"));
+        final File target = indexCacheFile();
+        final File tmp = new File(target.getParentFile(), "index.tmp");
+        try (OutputStream os = new FileOutputStream(tmp)) {
             os.write(bytes);
-        } catch (final IOException e) {
-            Log.e(TAG, "could not cache index", e);
         }
-        return parseIndexJson(new String(bytes, "UTF-8"));
+        if (!tmp.renameTo(target)) throw new IOException("Failed to cache language index");
+        return parsed;
     }
 
     /** Schemes from the last successfully fetched index, or empty if none cached yet. */
@@ -434,7 +474,7 @@ public class LanguagePackDownloadManager {
         }
     }
 
-    private File indexCacheFile() {
+    File indexCacheFile() {
         final File dir = new File(appContext.getFilesDir(), "langpacks");
         if (!dir.exists()) {
             dir.mkdirs();

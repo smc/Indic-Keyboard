@@ -42,6 +42,7 @@ import com.android.inputmethod.latin.utils.SubtypeLocaleUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 import org.smc.inputmethod.indic.VoiceTyping
+import org.smc.inputmethod.indic.languagepack.VoiceDownloads
 import org.smc.inputmethod.indic.languagepack.LanguagePackDownloadManager
 import org.smc.inputmethod.indic.languagepack.LanguagePackDownloadManager.Pack
 import org.smc.inputmethod.indic.varnam.VarnamIndicKeyboard
@@ -60,6 +61,8 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
     private var langCode: String? = null
 
     private lateinit var packManager: LanguagePackDownloadManager
+    private var voicePref: PackPreference? = null
+    private val voiceListener = Runnable { bindVoice() }
     private val packPrefs = LinkedHashMap<String, PackPreference>()
     private val downloading = HashSet<String>()   // pack ids with a download in flight
     private var pendingEnable = false         // enable happened before the index was available
@@ -123,14 +126,15 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
 
         addPackSection(context, screen, target)
         // Voice data is optional and independent of automatic layout pack downloads.
-        VoiceTyping.forLanguage(langCode)?.let { voice ->
+        VoiceTyping.forLanguage(langCode)?.let {
             val category = screen.addCategory(context, R.string.voice_typing_title)
-            category.addPreference(PackPreference(context).apply {
+            val row = PackPreference(context).apply {
                 title = target.mEnglishName
-                summary = voice.summary(context)
                 setIcon(R.drawable.ic_kb_mic)
-                setAction(getString(R.string.language_pack_download), ACTION_ACCENT, null)
-            })
+            }
+            voicePref = row
+            category.addPreference(row)
+            bindVoice()
         }
 
         bindPacks()
@@ -249,13 +253,58 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
     override fun onResume() {
         super.onResume()
         englishName?.let { setActionBarTitle(it) }
+        if (voicePref != null) {
+            VoiceDownloads.observe(voiceListener)
+            bindVoice()
+        }
         packManager.setListener(this)
         packManager.loadIndex()  // refresh availability / update status
     }
 
     override fun onPause() {
+        VoiceDownloads.detach(voiceListener)
         packManager.setListener(null)
         super.onPause()
+    }
+
+    private fun bindVoice() {
+        val code = langCode ?: return
+        val voice = VoiceTyping.forLanguage(code) ?: return
+        val row = voicePref ?: return
+        val state = VoiceDownloads.state(code)
+        val context = requireContext()
+        row.summary = listOfNotNull(voice.summary(context), state.status(context)).joinToString("\n")
+        when {
+            state.busy -> row.setAction(null, 0, null)
+            state.installed > 0 -> {
+                val update = VoiceDownloads.hasUpdate(code)
+                val action = if (update) R.string.language_pack_update else R.string.language_pack_remove
+                row.setAction(getString(action), if (update) ACTION_ACCENT else ACTION_DESTRUCTIVE) {
+                    val dialog = MaterialAlertDialogBuilder(context)
+                        .setTitle(getString(R.string.voice_prompt_title, englishName))
+                        .setNegativeButton(android.R.string.cancel, null)
+                    if (update) {
+                        dialog.setMessage(voice.summary(context))
+                            .setPositiveButton(R.string.language_pack_update) { _, _ -> VoiceDownloads.request(code) }
+                            .setNeutralButton(R.string.language_pack_remove) { _, _ -> confirmVoiceRemoval(code) }
+                    } else {
+                        confirmVoiceRemoval(code)
+                        return@setAction
+                    }
+                    dialog.show()
+                }
+            }
+            else -> row.setAction(getString(if (state.failed) R.string.voice_retry
+                else R.string.language_pack_download), ACTION_ACCENT) { VoiceDownloads.request(code) }
+        }
+    }
+
+    private fun confirmVoiceRemoval(code: String) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setMessage(getString(R.string.voice_remove, englishName))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.language_pack_remove) { _, _ -> VoiceDownloads.remove(code) }
+            .show()
     }
 
     // ---- Pack download ----

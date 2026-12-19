@@ -1,0 +1,235 @@
+package org.smc.inputmethod.indic.languagepack
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.android.inputmethod.latin.R
+import org.json.JSONObject
+import org.smc.inputmethod.indic.VoiceTyping
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** One app-wide queue for setup, the IME and settings. All UI state is confined to main. */
+object VoiceDownloads {
+    private const val TAG = "VoiceDownloads"
+    private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadScheduledExecutor()
+    private lateinit var app: Context
+    private val dm by lazy { app.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    private val index by lazy { LanguagePackDownloadManager(app) }
+    private val listeners = mutableSetOf<Runnable>()
+    // A tap during cold start must not enqueue a second copy of a persisted job.
+    private var initialized = false
+    private val earlyRequests = mutableSetOf<String>()
+    private val waiting = mutableSetOf<String>()
+    private val states = mutableMapOf<String, State>()
+    private var catalog = emptyMap<String, Pack>()
+
+    private data class Pack(val code: String, val version: Int, val size: Long, val url: String,
+                            val hash: String, val json: String)
+
+    data class State(val installed: Int = 0, val progress: Int? = null, val failed: Boolean = false) {
+        val busy get() = progress != null
+
+        fun status(context: Context): String? = when {
+            failed -> context.getString(R.string.voice_failed)
+            progress == LanguagePackDownloadManager.INSTALLING -> context.getString(R.string.language_pack_installing)
+            busy -> context.getString(R.string.language_pack_downloading, progress)
+            installed > 0 -> context.getString(R.string.language_pack_status_installed, installed)
+            else -> null
+        }
+    }
+
+    private fun dir(code: String) = File(app.noBackupFilesDir, "voices/$code")
+    private fun pending(code: String) = File(app.noBackupFilesDir, "voice-$code.json")
+
+    @JvmStatic fun init(context: Context) {
+        if (!VoiceTyping.PREVIEW) return
+        app = context.applicationContext
+        worker.execute {
+            val cached = readCatalog()
+            val initial = mutableMapOf<String, State>()
+            val resume = mutableListOf<Pair<Pack, Long>>()
+            for (code in VoiceTyping.languages) {
+                val version = VoiceArchive.version(dir(code))
+                val file = pending(code)
+                if (file.exists()) {
+                    try {
+                        val job = JSONObject(file.readText())
+                        val pack = parse(job.getJSONObject("pack"))
+                        require(pack.code == code)
+                        resume.add(pack to job.getLong("id"))
+                        initial[code] = State(version, 0)
+                    } catch (e: Exception) {
+                        file.delete()
+                        initial[code] = State(version, failed = true)
+                    }
+                } else initial[code] = State(version)
+            }
+            main.post {
+                if (catalog.isEmpty()) catalog = cached
+                for ((code, value) in initial) if (code !in states) states[code] = value
+                initialized = true
+                earlyRequests.toList().forEach { request(it) }
+                earlyRequests.clear()
+                notifyChanged()
+                for ((pack, id) in resume) worker.execute { poll(pack, id) }
+            }
+        }
+    }
+
+    private fun parse(o: JSONObject): Pack {
+        val code = o.getString("lang")
+        val voice = requireNotNull(VoiceTyping.forLanguage(code))
+        require(o.getString("id") == "voice-$code")
+        require(o.getString("format") == voice.format)
+        val url = o.getString("url")
+        require(url.matches(Regex("https://github[.]com/jishnu7/dictionaries/releases/download/v[0-9]+/voice-$code[.]zip")))
+        val hash = o.getString("sha256")
+        require(hash.matches(Regex("[0-9a-f]{64}")))
+        val version = o.getInt("version")
+        val size = o.getLong("size")
+        require(version > 0 && size in 1L..300_000_000L)
+        return Pack(code, version, size, url, hash, o.toString())
+    }
+
+    private fun readCatalog(): Map<String, Pack> {
+        val result = mutableMapOf<String, Pack>()
+        try {
+            val file = index.indexCacheFile()
+            if (!file.exists()) return result
+            val voices = JSONObject(file.readText()).optJSONArray("voices") ?: return result
+            for (i in 0 until voices.length()) {
+                val pack = runCatching { parse(voices.getJSONObject(i)) }.getOrNull() ?: continue
+                result[pack.code] = pack
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot read cached voice catalog", e)
+        }
+        return result
+    }
+
+    @JvmStatic fun indexFinished(success: Boolean) {
+        if (!VoiceTyping.PREVIEW) return
+        worker.execute {
+            val fresh = if (success) readCatalog() else null
+            main.post {
+                if (fresh != null) catalog = fresh
+                val requests = waiting.toList()
+                waiting.clear()
+                for (code in requests) begin(code)
+                notifyChanged()
+            }
+        }
+    }
+
+    @JvmStatic fun observe(listener: Runnable) { listeners.add(listener) }
+    @JvmStatic fun detach(listener: Runnable) { listeners.remove(listener) }
+    private fun notifyChanged() = listeners.toList().forEach { it.run() }
+    @JvmStatic fun state(code: String) = states[code] ?: State()
+    fun hasUpdate(code: String) = (catalog[code]?.version ?: 0) > state(code).installed
+
+    private fun update(code: String, value: State) {
+        states[code] = value
+        notifyChanged()
+    }
+
+    @JvmStatic fun request(code: String) {
+        if (VoiceTyping.forLanguage(code) == null || state(code).busy) return
+        if (!initialized) {
+            earlyRequests.add(code)
+            return
+        }
+        update(code, State(state(code).installed, 0))
+        if (catalog.containsKey(code)) begin(code)
+        else {
+            waiting.add(code)
+            index.loadIndex()
+        }
+    }
+
+    private fun begin(code: String) {
+        val pack = catalog[code]
+        if (pack == null || pack.version <= state(code).installed) {
+            update(code, State(state(code).installed, failed = pack == null))
+            return
+        }
+        worker.execute {
+            var id = -1L
+            try {
+                val request = DownloadManager.Request(Uri.parse(pack.url))
+                    .setTitle(app.getString(R.string.voice_prompt_title, java.util.Locale.forLanguageTag(code).displayLanguage))
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                    .setDestinationInExternalFilesDir(app, "voice-dl", "voice-$code-${System.nanoTime()}.zip")
+                id = dm.enqueue(request)
+                pending(code).writeText(JSONObject().put("id", id)
+                    .put("pack", JSONObject(pack.json)).toString())
+                poll(pack, id)
+            } catch (e: Exception) {
+                finish(code, id, e)
+            }
+        }
+    }
+
+    private fun poll(pack: Pack, id: Long) {
+        val code = pack.code
+        try {
+            val cursor = checkNotNull(dm.query(DownloadManager.Query().setFilterById(id)))
+            cursor.use {
+                check(it.moveToFirst())
+                check(it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)) == pack.url)
+                when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_FAILED -> error("Download failed")
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        check(it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)) == pack.size)
+                    }
+                    else -> {
+                        val bytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        progress(code, (100 * bytes / pack.size).toInt().coerceIn(0, 99))
+                        worker.schedule({ poll(pack, id) }, 1, TimeUnit.SECONDS)
+                        return
+                    }
+                }
+            }
+            if (VoiceArchive.version(dir(code)) < pack.version) {
+                progress(code, LanguagePackDownloadManager.INSTALLING)
+                val names = if (code == "en") VoiceArchive.english else VoiceArchive.koyal
+                val uri = checkNotNull(dm.getUriForDownloadedFile(id))
+                checkNotNull(app.contentResolver.openInputStream(uri)).use {
+                    VoiceArchive.install(dir(code), pack.version, pack.hash, names, it)
+                }
+            }
+            finish(code, id, null)
+        } catch (e: Exception) {
+            finish(code, id, e)
+        }
+    }
+
+    private fun progress(code: String, value: Int) {
+        main.post {
+            if (state(code).progress != value) update(code, state(code).copy(progress = value))
+        }
+    }
+
+    private fun finish(code: String, id: Long, error: Exception?) {
+        if (error != null) Log.w(TAG, "Voice pack failed for $code", error)
+        pending(code).delete()
+        if (id >= 0) runCatching { dm.remove(id) }
+        val version = VoiceArchive.version(dir(code))
+        main.post { update(code, State(version, failed = error != null)) }
+    }
+
+    fun remove(code: String) {
+        if (VoiceTyping.forLanguage(code) == null || state(code).busy) return
+        update(code, State(state(code).installed, LanguagePackDownloadManager.INSTALLING))
+        worker.execute {
+            val removed = dir(code).deleteRecursively()
+            val version = VoiceArchive.version(dir(code))
+            main.post { update(code, State(version, failed = !removed)) }
+        }
+    }
+}

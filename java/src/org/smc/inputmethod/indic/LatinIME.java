@@ -139,6 +139,7 @@ import org.smc.inputmethod.indic.settings.LanguageSettingsFragment;
 import org.smc.inputmethod.indic.settings.SettingsActivity;
 import org.smc.inputmethod.indic.settings.ThemeSettingsFragment;
 import org.smc.inputmethod.indic.settings.SettingsValues;
+import org.smc.inputmethod.indic.languagepack.VoiceDownloads;
 import org.smc.inputmethod.indic.suggestions.SuggestionStripView;
 import org.smc.inputmethod.indic.suggestions.SuggestionStripViewAccessor;
 import org.smc.inputmethod.indic.languagepack.LanguagePackDownloadManager;
@@ -2455,9 +2456,25 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         }
         final androidx.appcompat.app.AlertDialog prompt = builder.create();
         prompt.getWindow().setGravity(Gravity.BOTTOM);
-        prompt.setOnShowListener(dialog ->
-                prompt.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(false));
+        final String code = locale.getLanguage();
+        final Runnable refresh = () -> {
+            final VoiceDownloads.State state = VoiceDownloads.state(code);
+            final boolean installed = state.getInstalled() > 0;
+            prompt.setMessage(state.getBusy() || state.getFailed() ? state.status(this)
+                    : getString(installed ? R.string.voice_ready : R.string.voice_prompt_message));
+            final android.widget.Button action = prompt.getButton(DialogInterface.BUTTON_POSITIVE);
+            action.setVisibility(installed || state.getBusy() ? View.GONE : View.VISIBLE);
+            action.setText(state.getFailed() ? getString(R.string.voice_retry)
+                    : getString(R.string.voice_download_size, voice.getSizeMb()));
+        };
+        prompt.setOnShowListener(dialog -> {
+            prompt.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(
+                    v -> VoiceDownloads.request(code));
+            VoiceDownloads.observe(refresh);
+            refresh.run();
+        });
         prompt.setOnDismissListener(dialog -> {
+            VoiceDownloads.detach(refresh);
             if (mVoicePrompt == prompt) mVoicePrompt = null;
             if (mOptionsDialog == prompt) mOptionsDialog = null;
         });

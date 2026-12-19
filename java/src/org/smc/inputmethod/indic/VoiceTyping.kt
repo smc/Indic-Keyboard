@@ -5,16 +5,17 @@ import androidx.annotation.StringRes
 import com.android.inputmethod.latin.BuildConfig
 import com.android.inputmethod.latin.R
 
-/** Presentation metadata only. No voice assets are installed by the preview. */
-enum class VoiceTyping(@param:StringRes private val model: Int, val sizeMb: Int) {
-    ENGLISH(R.string.voice_moonshine, 142),
-    INDIC(R.string.voice_koyal, 201);
+/** Supported voice pack formats and their display metadata. */
+enum class VoiceTyping(@param:StringRes private val model: Int, val sizeMb: Int, val format: String) {
+    ENGLISH(R.string.voice_moonshine, 142, "moonshine-streaming-ort"),
+    INDIC(R.string.voice_koyal, 201, "koyal-tdt-int8-onnx");
 
     fun summary(context: Context): String =
         context.getString(R.string.voice_model_summary, context.getString(model), sizeMb)
 
     companion object {
         val PREVIEW = BuildConfig.DEBUG && !BuildConfig.BUNDLED_LANGUAGE_PACKS
+        val languages = listOf("en", "hi", "kn", "ml", "te")
 
         @JvmStatic
         fun forLanguage(code: String?): VoiceTyping? = if (!PREVIEW) null else when (code) {

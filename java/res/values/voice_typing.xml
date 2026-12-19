@@ -4,13 +4,18 @@
     <string name="voice_koyal" translatable="false">Koyal 120M</string>
     <string name="voice_model_summary">%1$s · About %2$d MB</string>
     <string name="voice_setup_title">Add voice typing?</string>
-    <string name="voice_setup_description">Choose languages for offline dictation. Audio stays on your phone. Downloads are unavailable in this preview.</string>
+    <string name="voice_setup_description">Choose languages for offline dictation. Audio stays on your phone.</string>
     <string name="voice_setup_languages">Your keyboard languages</string>
     <string name="voice_continue">Continue without downloading</string>
     <string name="voice_download_size">Download · %1$d MB</string>
     <string name="voice_prompt_title">Voice typing in %1$s</string>
-    <string name="voice_prompt_message">Download once to speak offline. Your audio stays on this phone. Downloads are unavailable in this preview.</string>
+    <string name="voice_prompt_message">Download once to speak offline. Your audio stays on this phone.</string>
     <string name="voice_not_now">Not now</string>
     <string name="voice_system_input">Use system voice input</string>
     <string name="about_voice_typing">Voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> and <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Koyal</a>.</string>
+    <string name="voice_failed">Could not install voice typing. Check your connection and free space.</string>
+    <string name="voice_retry">Retry</string>
+    <string name="voice_remove">Remove voice typing for %1$s? Your dictionary and layouts will stay installed.</string>
+    <string name="voice_ready">Voice pack installed. Dictation is not available in this build yet.</string>
+    <string name="voice_background">Voice downloads continue in the background. Manage them in Languages.</string>
 </resources>

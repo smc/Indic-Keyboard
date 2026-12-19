@@ -35,6 +35,7 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.preference:preference:1.2.1'
     implementation project(':ime')
+    testImplementation 'junit:junit:4.13.2'
 }
 
 // Used in calculating version code for each APK in splits
@@ -100,6 +101,7 @@ android {
             assets.srcDirs = ['offline/assets']
         }
         androidTest.setRoot('tests')
+        test.setRoot('unitTests')
     }
 
 

@@ -17,6 +17,7 @@
 package org.smc.inputmethod.indic;
 
 import android.app.Application;
+import org.smc.inputmethod.indic.languagepack.VoiceDownloads;
 
 import com.google.android.material.color.DynamicColors;
 
@@ -25,5 +26,6 @@ public final class IndicApplication extends Application {
     public void onCreate() {
         super.onCreate();
         DynamicColors.applyToActivitiesIfAvailable(this);
+        VoiceDownloads.init(this);
     }
 }
