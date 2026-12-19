@@ -43,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+import org.smc.inputmethod.indic.VoiceTyping
 import org.smc.inputmethod.indic.settings.Settings as AppSettings
 import org.smc.inputmethod.indic.settings.SettingsActivity
 
@@ -68,10 +69,11 @@ class SetupWizardActivity : AppCompatActivity() {
         LANGUAGES(3),
         LAYOUTS(4),
         PERSONALIZE(5),
-        DOWNLOAD(6),
-        DONE(7),
-        LAUNCHING_IME_SETTINGS(8),
-        BACK_FROM_IME_SETTINGS(9)
+        VOICE(6),
+        DOWNLOAD(7),
+        DONE(8),
+        LAUNCHING_IME_SETTINGS(9),
+        BACK_FROM_IME_SETTINGS(10)
     }
 
     private lateinit var imm: InputMethodManager
@@ -94,6 +96,7 @@ class SetupWizardActivity : AppCompatActivity() {
     private var needsToAdjustStepNumberToSystemState = false
 
     private val selection = LanguageSelection(this)
+    private val selectedVoices = mutableSetOf<String>()
     private lateinit var selectionList: SetupSelectionList
     private lateinit var personalize: PersonalizeStepController
     private lateinit var packs: PackDownloadController
@@ -152,10 +155,17 @@ class SetupWizardActivity : AppCompatActivity() {
         } else {
             stepNumber = stepOf(savedInstanceState.getString(STATE_STEP)) ?: Step.WELCOME
             firstStep = stepOf(savedInstanceState.getString(STATE_FIRST_STEP)) ?: Step.ENABLE
+            selectedVoices.addAll(savedInstanceState.getStringArrayList(STATE_VOICES).orEmpty())
         }
     }
 
     private fun onSkip() {
+        if (stepNumber == Step.VOICE) {
+            selectedVoices.clear()
+            stepNumber = Step.DOWNLOAD
+            updateSetupStepView()
+            return
+        }
         // Leave the downloads running in the background and move on.
         stepNumber = Step.DONE
         updateSetupStepView()
@@ -188,9 +198,10 @@ class SetupWizardActivity : AppCompatActivity() {
                 updateSetupStepView()
             }
             Step.PERSONALIZE -> {
-                stepNumber = Step.DOWNLOAD
+                stepNumber = if (hasVoiceOptions()) Step.VOICE else Step.DOWNLOAD
                 updateSetupStepView()
             }
+            Step.VOICE -> onSkip()
             Step.DOWNLOAD -> {
                 stepNumber = Step.DONE
                 updateSetupStepView()
@@ -269,6 +280,7 @@ class SetupWizardActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putStringArrayList(STATE_VOICES, ArrayList(selectedVoices))
         outState.putString(STATE_STEP, stepNumber.name)
         outState.putString(STATE_FIRST_STEP, firstStep.name)
     }
@@ -321,7 +333,8 @@ class SetupWizardActivity : AppCompatActivity() {
 
     private fun previousStep(step: Step): Step = when (step) {
         Step.DONE -> Step.DOWNLOAD
-        Step.DOWNLOAD -> Step.PERSONALIZE
+        Step.DOWNLOAD -> if (hasVoiceOptions()) Step.VOICE else Step.PERSONALIZE
+        Step.VOICE -> Step.PERSONALIZE
         Step.PERSONALIZE -> Step.LAYOUTS
         Step.LAYOUTS -> Step.LANGUAGES
         Step.LANGUAGES, Step.SWITCH, Step.ENABLE -> Step.WELCOME
@@ -381,6 +394,13 @@ class SetupWizardActivity : AppCompatActivity() {
                 showProgress = true
                 showList = true
             }
+            Step.VOICE -> {
+                titleRes = R.string.voice_setup_title
+                descRes = R.string.voice_setup_description
+                actionRes = R.string.voice_continue
+                showProgress = true
+                showList = true
+            }
             Step.DOWNLOAD -> {
                 titleRes = R.string.su_step_download_title
                 descRes = R.string.su_step_download_desc
@@ -424,6 +444,7 @@ class SetupWizardActivity : AppCompatActivity() {
                 }
                 Step.LAYOUTS -> buildLayoutList()
                 Step.PERSONALIZE -> personalize.buildList(selectionList)
+                Step.VOICE -> buildVoiceList()
                 else -> {
                     if (!packs.started) {  // e.g. after a configuration change
                         selection.ensureLoaded()
@@ -434,7 +455,9 @@ class SetupWizardActivity : AppCompatActivity() {
             }
         }
         if (showProgress) {
-            val total = (Step.DOWNLOAD.progressIndex - firstStep.progressIndex + 1).coerceAtLeast(1)
+            val skipped = if (hasVoiceOptions()) 0 else 1
+            val total = (Step.DOWNLOAD.progressIndex - skipped - firstStep.progressIndex + 1)
+                .coerceAtLeast(1)
             val current = (stepNumber.progressIndex - firstStep.progressIndex + 1).coerceIn(1, total)
             progress.visibility = View.VISIBLE
             progress.text = getString(R.string.su_step_progress, current, total)
@@ -445,10 +468,48 @@ class SetupWizardActivity : AppCompatActivity() {
         if (stepNumber == Step.DOWNLOAD) {
             skip.visibility = View.VISIBLE
             updateDownloadPrimary()
+        } else if (stepNumber == Step.VOICE) {
+            updateVoicePrimary()
         } else {
             skip.visibility = View.GONE
             primaryAction.isEnabled = true
         }
+    }
+
+    private fun hasVoiceOptions(): Boolean {
+        if (!VoiceTyping.PREVIEW) return false
+        if (!selection.loaded) return stepNumber == Step.ENABLE || stepNumber == Step.SWITCH
+        return selection.sortedSelected().any { VoiceTyping.forLanguage(selection.languageCode(it)) != null }
+    }
+
+    private fun buildVoiceList() {
+        selection.ensureLoaded()
+        selectionList.clear()
+        selectionList.addHeader(getString(R.string.voice_setup_languages))
+        selectedVoices.retainAll(selection.selectedLocales)
+        for (language in selection.sortedSelected()) {
+            val voice = VoiceTyping.forLanguage(selection.languageCode(language)) ?: continue
+            selectionList.addRow(
+                selection.formatName(language),
+                icon = selectionList.glyphIcon(language),
+                summary = voice.summary(this),
+                checked = language.mLocale in selectedVoices
+            ) { checked ->
+                if (checked) selectedVoices.add(language.mLocale)
+                else selectedVoices.remove(language.mLocale)
+                updateVoicePrimary()
+            }
+        }
+    }
+
+    private fun updateVoicePrimary() {
+        val total = selection.sortedSelected().filter { it.mLocale in selectedVoices }
+            .sumOf { VoiceTyping.forLanguage(selection.languageCode(it))?.sizeMb ?: 0 }
+        // No download backend yet. Skip keeps the normal language pack step reachable.
+        primaryAction.isEnabled = total == 0
+        primaryAction.text = if (total == 0) getString(R.string.voice_continue)
+            else getString(R.string.voice_download_size, total)
+        skip.visibility = if (total == 0) View.GONE else View.VISIBLE
     }
 
     private fun buildLanguageList() {
@@ -510,6 +571,7 @@ class SetupWizardActivity : AppCompatActivity() {
         const val EXTRA_FORCE_SETUP = "force_setup"
 
         private const val EXTRA_FIRST_STEP = "first_step"
+        private const val STATE_VOICES = "voices"
         private const val STATE_STEP = "step"
         private const val STATE_FIRST_STEP = "first_step"
 

@@ -3,6 +3,7 @@
     <style name="Theme.IndicKeyboard.Settings" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
         <item name="preferenceTheme">@style/M3PreferenceTheme</item>
+        <item name="md3OnSurfaceVariant">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Theme.IndicKeyboard.Setup" parent="Theme.Material3.DayNight.NoActionBar">

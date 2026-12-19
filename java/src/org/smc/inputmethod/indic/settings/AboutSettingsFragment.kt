@@ -25,6 +25,8 @@ import androidx.preference.Preference
 
 import com.android.inputmethod.latin.R
 
+import org.smc.inputmethod.indic.VoiceTyping
+
 /** "About" sub screen: app header, website/source links and the open-source licenses. */
 class AboutSettingsFragment : SubScreenFragment() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -36,6 +38,10 @@ class AboutSettingsFragment : SubScreenFragment() {
 
         requirePreference<Preference>("about_made_by").title =
             getText(R.string.about_made_by)
+        requirePreference<Preference>("about_voice_typing").apply {
+            isVisible = VoiceTyping.PREVIEW
+            title = getText(R.string.about_voice_typing)
+        }
     }
 
     override fun onResume() {

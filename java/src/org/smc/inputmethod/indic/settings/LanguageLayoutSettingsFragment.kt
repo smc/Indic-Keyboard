@@ -41,6 +41,7 @@ import com.android.inputmethod.latin.utils.KeyboardLanguages.Language
 import com.android.inputmethod.latin.utils.SubtypeLocaleUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+import org.smc.inputmethod.indic.VoiceTyping
 import org.smc.inputmethod.indic.languagepack.LanguagePackDownloadManager
 import org.smc.inputmethod.indic.languagepack.LanguagePackDownloadManager.Pack
 import org.smc.inputmethod.indic.varnam.VarnamIndicKeyboard
@@ -121,6 +122,16 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
         }
 
         addPackSection(context, screen, target)
+        // Voice data is optional and independent of automatic layout pack downloads.
+        VoiceTyping.forLanguage(langCode)?.let { voice ->
+            val category = screen.addCategory(context, R.string.voice_typing_title)
+            category.addPreference(PackPreference(context).apply {
+                title = target.mEnglishName
+                summary = voice.summary(context)
+                setIcon(R.drawable.ic_kb_mic)
+                setAction(getString(R.string.language_pack_download), ACTION_ACCENT, null)
+            })
+        }
 
         bindPacks()
     }
@@ -409,7 +420,9 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
             button.text = text
             button.setTextColor(MaterialColors.getColor(button, actionColorAttr, button.currentTextColor))
             val onClick = action
-            button.setOnClickListener { onClick?.invoke() }
+            button.setOnClickListener(if (onClick == null) null else View.OnClickListener { onClick() })
+            button.isEnabled = onClick != null
+            button.alpha = if (button.isEnabled) 1f else 0.45f
         }
     }
 

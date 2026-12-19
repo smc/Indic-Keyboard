@@ -1,0 +1,16 @@
+<resources>
+    <string name="voice_typing_title">Voice typing</string>
+    <string name="voice_moonshine" translatable="false">Moonshine Small</string>
+    <string name="voice_koyal" translatable="false">Koyal 120M</string>
+    <string name="voice_model_summary">%1$s · About %2$d MB</string>
+    <string name="voice_setup_title">Add voice typing?</string>
+    <string name="voice_setup_description">Choose languages for offline dictation. Audio stays on your phone. Downloads are unavailable in this preview.</string>
+    <string name="voice_setup_languages">Your keyboard languages</string>
+    <string name="voice_continue">Continue without downloading</string>
+    <string name="voice_download_size">Download · %1$d MB</string>
+    <string name="voice_prompt_title">Voice typing in %1$s</string>
+    <string name="voice_prompt_message">Download once to speak offline. Your audio stays on this phone. Downloads are unavailable in this preview.</string>
+    <string name="voice_not_now">Not now</string>
+    <string name="voice_system_input">Use system voice input</string>
+    <string name="about_voice_typing">English voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> (Moonshine Small, MIT). Hindi, Kannada, Malayalam and Telugu voice typing by <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Adalat AI</a> (Koyal 120M, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</string>
+</resources>

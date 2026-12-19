@@ -249,6 +249,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     final HideSoftInputReceiver mHideSoftInputReceiver = new HideSoftInputReceiver(this);
 
     private Dialog mOptionsDialog;
+    private Dialog mVoicePrompt;
 
     private final boolean mIsHardwareAcceleratedDrawingEnabled;
 
@@ -1042,6 +1043,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onStartInput(final EditorInfo editorInfo, final boolean restarting) {
+        dismissVoicePrompt();
         if (mLanguagePacksDeferred) {
             ensureLanguagePacksForEnabledSubtypes();
         }
@@ -1059,6 +1061,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        dismissVoicePrompt();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
@@ -1088,6 +1091,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onCurrentInputMethodSubtypeChanged(final InputMethodSubtype subtype) {
+        dismissVoicePrompt();
         // Note that the calling sequence of onCreate() and onCurrentInputMethodSubtypeChanged()
         // is not guaranteed. It may even be called at the same time on a different thread.
         InputMethodSubtype oldSubtype = mRichImm.getCurrentSubtype().getRawSubtype();
@@ -1311,6 +1315,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onWindowHidden() {
+        dismissVoicePrompt();
         super.onWindowHidden();
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
         if (mainKeyboardView != null) {
@@ -1797,6 +1802,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     // completely replace #onCodeInput.
     public void onEvent(@Nonnull final Event event) {
         if (Constants.CODE_SHORTCUT == event.mKeyCode) {
+            if (showVoicePrompt()) return;
             mRichImm.switchToShortcutIme(this);
         }
         if (mEmojiSearchController != null && mEmojiSearchController.isActive()) {
@@ -2420,6 +2426,44 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
         startActivity(intent,
                 ActivityOptions.makeBasic().setLaunchDisplayId(currentDisplayId).toBundle());
+    }
+
+    private void dismissVoicePrompt() {
+        if (mVoicePrompt != null) {
+            mVoicePrompt.dismiss();
+            mVoicePrompt = null;
+        }
+    }
+
+    private boolean showVoicePrompt() {
+        final Locale locale = mRichImm.getCurrentSubtypeLocale();
+        final VoiceTyping voice = VoiceTyping.forLanguage(locale.getLanguage());
+        if (voice == null) return false; // Keep the existing shortcut for other languages.
+        if (!isInputViewShown() || isShowingOptionDialog()
+                || !mSettings.getCurrent().mInputAttributes.mShouldShowVoiceInputKey) {
+            return true;
+        }
+
+        final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(pickerDialogContext());
+        builder.setTitle(getString(R.string.voice_prompt_title, locale.getDisplayLanguage()))
+                .setMessage(R.string.voice_prompt_message)
+                .setNegativeButton(R.string.voice_not_now, null)
+                .setPositiveButton(getString(R.string.voice_download_size, voice.getSizeMb()), null);
+        if (mRichImm.isShortcutImeReady()) {
+            builder.setNeutralButton(R.string.voice_system_input,
+                    (dialog, which) -> mRichImm.switchToShortcutIme(this));
+        }
+        final androidx.appcompat.app.AlertDialog prompt = builder.create();
+        prompt.getWindow().setGravity(Gravity.BOTTOM);
+        prompt.setOnShowListener(dialog ->
+                prompt.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(false));
+        prompt.setOnDismissListener(dialog -> {
+            if (mVoicePrompt == prompt) mVoicePrompt = null;
+            if (mOptionsDialog == prompt) mOptionsDialog = null;
+        });
+        mVoicePrompt = prompt;
+        showOptionDialog(prompt);
+        return true;
     }
 
     private Context pickerDialogContext() {

@@ -48,6 +48,12 @@
         android:persistent="false" />
 
     <org.smc.inputmethod.indic.settings.FlatPreference
+        android:key="about_voice_typing"
+        android:layout="@layout/settings_statement"
+        android:selectable="false"
+        android:persistent="false" />
+
+    <org.smc.inputmethod.indic.settings.FlatPreference
         android:key="about_contributors"
         android:title="@string/about_contributors"
         android:layout="@layout/settings_flat_row"
