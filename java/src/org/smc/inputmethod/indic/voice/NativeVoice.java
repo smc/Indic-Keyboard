@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 package org.smc.inputmethod.indic.voice;
 final class NativeVoice {
-    static { System.loadLibrary("onnxruntime"); System.loadLibrary("koyal_native"); }
+    static { System.loadLibrary("koyalort124"); System.loadLibrary("koyal_native"); }
     static native long createRecognizer(String directory, byte[] frontend);
     static native byte[] recognize(long handle, float[] audio);
     static native void cancel(long handle);

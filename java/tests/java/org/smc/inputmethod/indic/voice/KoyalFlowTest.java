@@ -79,6 +79,29 @@ public class KoyalFlowTest {
         } finally { ui(input::destroy); }
     }
 
+    // Run on physical ARM64 as well. Emulator translation masked the 1.23.2
+    // regression where VAD detected speech but the Koyal encoder returned blanks.
+    @Test public void malayalamAfterEnglishUsesIndependentRuntime() throws Exception {
+        englishSpeechStreamsIntoEditor();
+        File model = org.smc.inputmethod.indic.languagepack.VoiceDownloads.installedDirectory("ml");
+        assertNotNull(model);
+        float[] audio = fixture();
+        StringBuilder transcript = new StringBuilder();
+        try (SpeechSegmenter vad = new SpeechSegmenter(LocalVoiceInput.vadModel(context), 1120);
+             KoyalRecognizer recognizer = new KoyalRecognizer(model, KoyalModel.frontend(context))) {
+            short[] frame = new short[SpeechSegmenter.FRAME];
+            for (int i = 0; i < audio.length; i += frame.length) {
+                int n = Math.min(audio.length - i, frame.length);
+                for (int k = 0; k < n; k++) frame[k] = (short) (audio[i+k] * 32768f);
+                float[] segment = vad.accept(frame, n);
+                if (segment != null) transcript.append(recognizer.recognize(segment, new AtomicBoolean()));
+            }
+            float[] tail = vad.finish();
+            if (tail != null) transcript.append(recognizer.recognize(tail, new AtomicBoolean()));
+        }
+        assertTrue(transcript.toString(), transcript.toString().contains("ദൂരം"));
+    }
+
     @Test public void consecutiveSegmentsInsertInOrderWhileCaptureContinues() throws Exception {
         EditorHost host = new EditorHost();
         AtomicInteger reads = new AtomicInteger(), decoded = new AtomicInteger();

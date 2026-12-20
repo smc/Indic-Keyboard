@@ -4,7 +4,7 @@ LOCAL_MODULE := koyal_native
 LOCAL_SRC_FILES := koyal_native.cpp
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/../build/ortNative/headers
 LOCAL_CPPFLAGS := -std=c++17 -fexceptions -frtti -O2 -Wall -Wextra
-LOCAL_LDFLAGS := -L$(LOCAL_PATH)/../build/ortNative/jni/$(TARGET_ARCH_ABI) -lonnxruntime -Wl,-z,max-page-size=16384
+LOCAL_LDFLAGS := -L$(LOCAL_PATH)/../build/ortNative/jni/$(TARGET_ARCH_ABI) -lkoyalort124 -Wl,-z,max-page-size=16384
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)

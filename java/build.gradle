@@ -159,27 +159,53 @@ androidComponents {
     }
 }
 
-// Both JNI engines use the same full ONNX Runtime. Moonshine's reduced runtime
-// cannot run the Koyal frontend. Extract only native libraries, no Java SDK.
+// Koyal needs the full 1.24.1 CPU kernels on ARM. Moonshine requires its own
+// 1.23.2 runtime and versioned symbols. Both upstream files have the same SONAME.
 configurations { ortNative; moonNative }
 dependencies {
-    ortNative 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2@aar'
+    ortNative 'com.microsoft.onnxruntime:onnxruntime-android:1.24.1@aar'
     moonNative 'ai.moonshine:moonshine-voice:0.1.6@aar'
 }
+
+def checkedVoiceAar = { configuration, expected ->
+    def aar = configuration.singleFile
+    def digest = MessageDigest.getInstance('SHA-256')
+    aar.eachByte(65536) { buffer, count -> digest.update(buffer, 0, count) }
+    if (digest.digest().encodeHex().toString() != expected)
+        throw new GradleException("Unexpected voice runtime: " + aar.name)
+    return zipTree(aar)
+}
+
 tasks.register('prepareOrtNative', Sync) {
-    from({ zipTree(configurations.ortNative.singleFile) }) {
+    from({ checkedVoiceAar(configurations.ortNative,
+            '133134e2b01ffb91f8f66d46a3149f7fe402ac2e3e2d1df4f8fc679e999689f6') }) {
         include 'headers/**', 'jni/*/libonnxruntime.so'
+        rename 'libonnxruntime.so', 'libkoyalort124.so'
     }
-    from({
-        def aar = configurations.moonNative.singleFile
-        def digest = MessageDigest.getInstance('SHA-256')
-        aar.eachByte(65536) { buffer, count -> digest.update(buffer, 0, count) }
-        if (digest.digest().encodeHex().toString()
-                != '65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d')
-            throw new GradleException('Unexpected Moonshine AAR')
-        zipTree(aar)
-    }) { include 'jni/*/libmoonshine.so' }
+    from({ checkedVoiceAar(configurations.moonNative,
+            '65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d') }) {
+        include 'jni/*/libmoonshine.so', 'jni/*/libonnxruntime.so'
+    }
     into layout.buildDirectory.dir('ortNative')
+    doLast {
+        // Change only the unique, equal-length ELF library name in the pinned
+        // build copy. Preserve segment alignment and all versioned API symbols.
+        fileTree(destinationDir).matching { include 'jni/*/libkoyalort124.so' }.each { lib ->
+            def name = 'libonnxruntime.so'
+            def replacement = lib.name
+            def image = new String(lib.bytes, 'ISO-8859-1')
+            if (image.contains(replacement) && !image.contains(name)) return
+            int offset = image.indexOf(name)
+            if (replacement.length() != name.length() || offset < 1 ||
+                    image.lastIndexOf(name) != offset || image.charAt(offset-1) != 0 ||
+                    image.charAt(offset+name.length()) != 0)
+                throw new GradleException("Unexpected runtime SONAME in " + lib)
+            new RandomAccessFile(lib, 'rw').withCloseable { out ->
+                out.seek(offset)
+                out.writeBytes(replacement)
+            }
+        }
+    }
 }
 tasks.configureEach { task ->
     if (task.name.contains('NdkBuild') || task.name == 'preBuild') task.dependsOn('prepareOrtNative')
