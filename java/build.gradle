@@ -159,8 +159,8 @@ androidComponents {
     }
 }
 
-// Koyal needs the full 1.24.1 CPU kernels on ARM. Moonshine requires its own
-// 1.23.2 runtime and versioned symbols. Both upstream files have the same SONAME.
+// Koyal needs the full 1.24.1 CPU kernels on ARM. Moonshine uses a
+// 1.23.2 compatibility library (native/moonshine_ort.c) with the original SONAME.
 configurations { ortNative; moonNative }
 dependencies {
     ortNative 'com.microsoft.onnxruntime:onnxruntime-android:1.24.1@aar'
@@ -184,7 +184,7 @@ tasks.register('prepareOrtNative', Sync) {
     }
     from({ checkedVoiceAar(configurations.moonNative,
             '65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d') }) {
-        include 'jni/*/libmoonshine.so', 'jni/*/libonnxruntime.so'
+        include 'jni/*/libmoonshine.so'
     }
     into layout.buildDirectory.dir('ortNative')
     doLast {
