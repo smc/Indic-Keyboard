@@ -159,7 +159,7 @@ androidComponents {
     }
 }
 
-// Koyal needs the full 1.24.1 CPU kernels on ARM. Moonshine uses a
+// Koyal needs 1.24.1 CPU kernels on ARM. Moonshine uses a
 // 1.23.2 compatibility library (native/moonshine_ort.c) with the original SONAME.
 configurations { ortNative; moonNative }
 dependencies {
@@ -176,10 +176,25 @@ def checkedVoiceAar = { configuration, expected ->
     return zipTree(aar)
 }
 
+// The reduced build currently targets only arm64. Use the verified AAR
+// for headers and the 32-bit runtime in both modes.
+def reducedVoiceOrt = providers.gradleProperty("reducedVoiceOrt").orElse("false").get().toBoolean()
 tasks.register('prepareOrtNative', Sync) {
+    inputs.property('reducedVoiceOrt', reducedVoiceOrt)
+    if (reducedVoiceOrt) {
+        def config = file('../scripts/voice-ort/operators.config')
+        def key = MessageDigest.getInstance('SHA-256').digest(config.bytes).encodeHex().toString()
+        def runtime = file(".gradle/voice-ort/${key}/libonnxruntime.so")
+        inputs.file(runtime)
+        from(runtime) {
+            into 'jni/arm64-v8a'
+            rename 'libonnxruntime.so', 'libkoyalort124.so'
+        }
+    }
     from({ checkedVoiceAar(configurations.ortNative,
             '133134e2b01ffb91f8f66d46a3149f7fe402ac2e3e2d1df4f8fc679e999689f6') }) {
         include 'headers/**', 'jni/*/libonnxruntime.so'
+        if (reducedVoiceOrt) exclude 'jni/arm64-v8a/libonnxruntime.so'
         rename 'libonnxruntime.so', 'libkoyalort124.so'
     }
     from({ checkedVoiceAar(configurations.moonNative,

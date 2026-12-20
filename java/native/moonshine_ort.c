@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Moonshine 0.1.6 imports these two C functions at VERS_1.23.2. Bind their
-// implementations to the full 1.24.1 runtime at link time. Moonshine still
+// implementations to the shared 1.24.1 runtime at link time. Moonshine still
 // negotiates its own OrtApi version via OrtGetApiBase.
 #include "onnxruntime_c_api.h"
 #include "cpu_provider_factory.h"
