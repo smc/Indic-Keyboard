@@ -36,6 +36,8 @@ class LicenseTextFragment : Fragment() {
         val rawRes = when (arguments?.getString(ARG_LICENSE)) {
             "agpl" -> R.raw.license_agpl_3_0
             "gpl" -> R.raw.license_gpl_3_0
+            "koyal" -> R.raw.license_koyal
+            "moonshine" -> R.raw.license_moonshine
             "mit" -> R.raw.license_mit
             "jqueryime" -> R.raw.license_jqueryime
             "odbl" -> R.raw.license_odbl_1_0

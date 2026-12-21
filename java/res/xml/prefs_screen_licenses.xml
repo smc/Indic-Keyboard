@@ -41,6 +41,20 @@
             <extra android:name="title" android:value="GoVarnam" />
             <extra android:name="license" android:value="agpl" />
         </org.smc.inputmethod.indic.settings.FlatPreference>
+        <org.smc.inputmethod.indic.settings.FlatPreference android:key="lic_koyal"
+            android:fragment="org.smc.inputmethod.indic.settings.LicenseTextFragment"
+            android:layout="@layout/settings_flat_row"
+            android:title="Koyal 120M · CC BY 4.0" android:persistent="false">
+            <extra android:name="title" android:value="Koyal 120M · CC BY 4.0" />
+            <extra android:name="license" android:value="koyal" />
+        </org.smc.inputmethod.indic.settings.FlatPreference>
+        <org.smc.inputmethod.indic.settings.FlatPreference android:key="lic_moonshine"
+            android:fragment="org.smc.inputmethod.indic.settings.LicenseTextFragment"
+            android:layout="@layout/settings_flat_row"
+            android:title="Moonshine Small · MIT" android:persistent="false">
+            <extra android:name="title" android:value="Moonshine Small · MIT" />
+            <extra android:name="license" android:value="moonshine" />
+        </org.smc.inputmethod.indic.settings.FlatPreference>
         <org.smc.inputmethod.indic.settings.FlatPreference android:key="lic_emoogle"
             android:fragment="org.smc.inputmethod.indic.settings.LicenseTextFragment"
             android:layout="@layout/settings_flat_row"
