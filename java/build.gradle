@@ -59,11 +59,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 21
         targetSdk = 37
-        versionCode = 220
-        versionName = "4.0.1"
-        // Allow a non-debuggable, locally signed build to exercise voice typing.
+        versionCode = 230
+        versionName = "5.0-beta1"
+        // Enable local dictation for the online beta. The bundled flavor uses system voice input.
         buildConfigField "boolean", "VOICE_PACK_PREVIEW",
-                providers.gradleProperty("voicePackPreview").orElse("false").get().toBoolean().toString()
+                providers.gradleProperty("voicePackPreview").orElse("true").get().toBoolean().toString()
     }
 
     buildFeatures {

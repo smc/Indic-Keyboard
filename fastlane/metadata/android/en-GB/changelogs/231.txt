@@ -1,0 +1,9 @@
+Voice typing beta
+- Dictate offline in English, Hindi, Kannada, Malayalam and Telugu on Android 7 or later.
+- Choose Indic Keyboard or system voice input in Settings → Voice input.
+- For bug reports, include a screenshot of Last voice session.
+
+Keyboard fixes
+- The language switch key now follows your keyboard settings. Fixes visibility.
+- Updated Nepali InScript to Enhanced InScript 5.2.
+- Marathi now uses a full stop.

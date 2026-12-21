@@ -11,6 +11,10 @@ import com.android.inputmethod.latin.R;
 public final class VoiceSetupActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N) {
+            finish();
+            return;
+        }
         if (state == null) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
     }
 

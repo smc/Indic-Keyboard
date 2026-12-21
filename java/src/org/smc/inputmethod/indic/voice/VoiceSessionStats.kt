@@ -39,7 +39,7 @@ class VoiceSessionStats(private val code: String, private val version: Int) {
         io.execute {
             runCatching {
                 val info = ActivityManager.MemoryInfo()
-                app.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+                (app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
                 snapshot.put("ramMb", info.availMem / 1000000)
                 val file = storage(app)
                 val out = file.startWrite()

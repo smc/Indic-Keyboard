@@ -108,6 +108,7 @@ public final class LocalVoiceInput {
     }
     private void message(String text) { Toast.makeText(context, text, Toast.LENGTH_LONG).show(); }
     public void start(String code) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
         if (current != null) { stop(current); return; }
         if (!context.getSystemService(UserManager.class).isUserUnlocked()) { message("Unlock the phone to use local voice typing."); return; }
         if (!allowed(host.editor())) { message("Local voice typing is unavailable in this field."); return; }
@@ -219,6 +220,11 @@ public final class LocalVoiceInput {
             if (min <= 0) throw new IllegalStateException("16 kHz recording is not supported");
             synchronized (s) {
                 if (captureEnded(s,generation)) return;
+                // Permission may have changed while the model loaded or dictation was paused.
+                if (androidx.core.content.ContextCompat.checkSelfPermission(context,
+                        android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    throw new SecurityException("Microphone permission required");
+                }
                 s.recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                         AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 6400));
                 if (s.recorder.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("Microphone unavailable");
