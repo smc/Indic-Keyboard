@@ -916,6 +916,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onDestroy() {
+        dismissVoicePrompt();
         if (mLocalVoice != null) mLocalVoice.destroy();
         mClipboardHistoryManager.stopListening();
         mDictionaryFacilitator.closeDictionaries();
@@ -1074,6 +1075,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void onFinishInput() {
+        dismissVoicePrompt();
         cancelLocalVoice();
         mHandler.onFinishInput();
     }
@@ -1813,8 +1815,8 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
     // completely replace #onCodeInput.
     public void onEvent(@Nonnull final Event event) {
         if (Constants.CODE_SHORTCUT == event.mKeyCode) {
-            if (showVoicePrompt()) return;
-            mRichImm.switchToShortcutIme(this);
+            handleVoiceKey();
+            return;
         }
         if (mEmojiSearchController != null && mEmojiSearchController.isActive()) {
             if (event.mKeyCode == Constants.CODE_EMOJI) {
@@ -2410,6 +2412,10 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
 
     @Override
     public void launchCompanionSettings() {
+        launchSettingsScreen(LanguageSettingsFragment.class);
+    }
+
+    private void launchSettingsScreen(Class<?> screen) {
         mInputLogic.commitTyped(mSettings.getCurrent(), LastComposedWord.NOT_A_SEPARATOR);
         requestHideSelf(0);
         final MainKeyboardView mainKeyboardView = mKeyboardSwitcher.getMainKeyboardView();
@@ -2418,7 +2424,7 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         }
         final Intent intent = new Intent(LatinIME.this, SettingsActivity.class);
         intent.putExtra(SettingsActivity.EXTRA_SHOW_FRAGMENT,
-                LanguageSettingsFragment.class.getName());
+                screen.getName());
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -2448,55 +2454,109 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         }
     }
 
-    private boolean showVoicePrompt() {
-        final Locale locale = mRichImm.getCurrentSubtypeLocale();
-        final VoiceTyping voice = VoiceTyping.forLanguage(locale.getLanguage());
-        if (voice == null) return false; // Keep the existing shortcut for other languages.
-        if (!isInputViewShown() || isShowingOptionDialog()
-                || !mSettings.getCurrent().mInputAttributes.mShouldShowVoiceInputKey) {
-            return true;
-        }
+    public boolean useLocalVoiceInput() {
+        return VoiceTyping.Companion.getPREVIEW() && !"system".equals(
+                PreferenceManagerCompat.getDeviceSharedPreferences(this)
+                        .getString(Settings.PREF_VOICE_PROVIDER, "local"));
+    }
 
+    private void handleVoiceKey() {
+        if (!isInputViewShown() || isShowingOptionDialog()
+                || !mSettings.getCurrent().mShowsVoiceInputKey) return;
+        if (!useLocalVoiceInput()) {
+            if (mRichImm.isShortcutImeReady()) {
+                mRichImm.switchToShortcutIme(this);
+            } else {
+                android.widget.Toast.makeText(this, R.string.voice_input_disabled_summary,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        final Locale locale = mRichImm.getCurrentSubtypeLocale();
         final String code = locale.getLanguage();
+        final VoiceTyping voice = VoiceTyping.forLanguage(code);
+        if (voice == null) {
+            android.widget.Toast.makeText(this, R.string.voice_unsupported,
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
         if (VoiceDownloads.state(code).getInstalled() > 0) {
             launchLocalVoice(code);
-            return true;
+            return;
         }
-        final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(pickerDialogContext());
-        builder.setTitle(getString(R.string.voice_prompt_title, locale.getDisplayLanguage()))
-                .setMessage(R.string.voice_prompt_message)
+
+        final EditorInfo editor = getCurrentInputEditorInfo();
+        final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
+        if (editor == null || connection == null) return;
+        final String message = getString(R.string.voice_download_prompt, voice.getSizeMb());
+        final androidx.appcompat.app.AlertDialog prompt = new MaterialAlertDialogBuilder(pickerDialogContext())
+                .setTitle(getString(R.string.voice_prompt_title, locale.getDisplayLanguage()))
+                .setMessage(message)
                 .setNegativeButton(R.string.voice_not_now, null)
-                .setPositiveButton(getString(R.string.voice_download_size, voice.getSizeMb()), null);
-        if (mRichImm.isShortcutImeReady()) {
-            builder.setNeutralButton(R.string.voice_system_input,
-                    (dialog, which) -> mRichImm.switchToShortcutIme(this));
-        }
-        final androidx.appcompat.app.AlertDialog prompt = builder.create();
+                .setPositiveButton(R.string.language_pack_download, null)
+                .setNeutralButton(R.string.go_to_settings, (dialog, which) -> {
+                    dismissVoicePrompt();
+                    launchSettingsScreen(org.smc.inputmethod.indic.settings.VoiceSettingsFragment.class);
+                }).create();
         prompt.getWindow().setGravity(Gravity.BOTTOM);
+
+        // Only this still-open microphone request may start recording. Never start
+        // from a background download, a replaced editor or a dismissed dialog.
+        final Runnable start = () -> {
+            if (mVoicePrompt != prompt || !prompt.isShowing()) return;
+            dismissVoicePrompt();
+            if (isInputViewShown() && editor == getCurrentInputEditorInfo()
+                    && connection == getCurrentInputConnection() && useLocalVoiceInput()
+                    && mSettings.getCurrent().mShowsVoiceInputKey
+                    && code.equals(mRichImm.getCurrentSubtypeLocale().getLanguage())
+                    && VoiceDownloads.state(code).getInstalled() > 0) {
+                launchLocalVoice(code);
+            }
+        };
         final Runnable refresh = () -> {
+            if (mVoicePrompt != prompt || !prompt.isShowing()) return;
             final VoiceDownloads.State state = VoiceDownloads.state(code);
-            final boolean installed = state.getInstalled() > 0;
-            prompt.setMessage(state.getBusy() || state.getFailed() ? state.status(this)
-                    : getString(installed ? R.string.voice_ready : R.string.voice_prompt_message));
+            final boolean busy = state.getBusy();
+            final boolean ready = !busy && state.getInstalled() > 0;
             final android.widget.Button action = prompt.getButton(DialogInterface.BUTTON_POSITIVE);
-            action.setVisibility(installed || state.getBusy() ? View.GONE : View.VISIBLE);
-            action.setText(state.getFailed() ? getString(R.string.voice_retry)
-                    : getString(R.string.voice_download_size, voice.getSizeMb()));
+            prompt.getButton(DialogInterface.BUTTON_NEUTRAL).setVisibility(busy ? View.VISIBLE : View.GONE);
+            prompt.getButton(DialogInterface.BUTTON_NEGATIVE).setVisibility(
+                    busy || ready ? View.GONE : View.VISIBLE);
+
+            action.setText(busy ? R.string.cancel : state.getFailed()
+                    ? R.string.voice_retry : R.string.language_pack_download);
+            if (ready) {
+                prompt.setMessage(getString(R.string.voice_prompt_ready));
+                if (action.getVisibility() == View.VISIBLE) {
+                    action.setVisibility(View.GONE);
+                    mHandler.postDelayed(start, 600);
+                }
+            } else {
+                action.setVisibility(View.VISIBLE);
+                mHandler.removeCallbacks(start);
+                prompt.setMessage(busy || state.getFailed() ? state.status(this) : message);
+            }
         };
         prompt.setOnShowListener(dialog -> {
-            prompt.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(
-                    v -> VoiceDownloads.request(code));
+            prompt.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+                if (VoiceDownloads.state(code).getBusy()) {
+                    dismissVoicePrompt();
+                    VoiceDownloads.cancel(code);
+                } else {
+                    VoiceDownloads.request(code);
+                }
+            });
             VoiceDownloads.observe(refresh);
             refresh.run();
         });
         prompt.setOnDismissListener(dialog -> {
+            mHandler.removeCallbacks(start);
             VoiceDownloads.detach(refresh);
             if (mVoicePrompt == prompt) mVoicePrompt = null;
             if (mOptionsDialog == prompt) mOptionsDialog = null;
         });
         mVoicePrompt = prompt;
         showOptionDialog(prompt);
-        return true;
     }
 
     private Context pickerDialogContext() {

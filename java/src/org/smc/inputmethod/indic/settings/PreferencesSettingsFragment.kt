@@ -19,17 +19,14 @@ package org.smc.inputmethod.indic.settings
 import android.content.SharedPreferences
 import android.os.Bundle
 
-import androidx.preference.Preference
-
 import com.android.inputmethod.latin.AudioAndHapticFeedbackManager
 import com.android.inputmethod.latin.R
-import com.android.inputmethod.latin.RichInputMethodManager
 
 import kotlin.math.roundToInt
 
 /**
  * "Preferences" settings sub screen: auto-capitalization, double-space period, keypress
- * vibration/sound/popup, voice-input key and keyboard height.
+ * vibration/sound/popup and keyboard height.
  */
 class PreferencesSettingsFragment : SubScreenFragment() {
 
@@ -39,13 +36,6 @@ class PreferencesSettingsFragment : SubScreenFragment() {
 
         val res = resources
 
-        // When launched from the Settings app while the IME is not running, some singletons may
-        // not have been initialized yet. See LatinIME.onCreate().
-        RichInputMethodManager.init(requireContext())
-
-        if (!res.getBoolean(R.bool.config_enable_show_voice_key_option)) {
-            removePreference(Settings.PREF_VOICE_INPUT_KEY)
-        }
         if (!AudioAndHapticFeedbackManager.getInstance().hasVibrator()) {
             removePreference(Settings.PREF_VIBRATE_ON)
         }
@@ -55,15 +45,6 @@ class PreferencesSettingsFragment : SubScreenFragment() {
 
         refreshEnablingsOfKeypressSoundAndVibrationSettings()
         setupKeyboardHeight(Settings.PREF_KEYBOARD_HEIGHT_SCALE, SettingsValues.DEFAULT_SIZE_SCALE)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        findPreference<Preference>(Settings.PREF_VOICE_INPUT_KEY)?.apply {
-            RichInputMethodManager.getInstance().refreshSubtypeCaches()
-            isEnabled = true
-            summary = null
-        }
     }
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {

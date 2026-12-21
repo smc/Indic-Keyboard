@@ -119,6 +119,7 @@ class Settings private constructor() : SharedPreferences.OnSharedPreferenceChang
         const val PREF_POPUP_ON = "popup_on"
         // PREF_VOICE_MODE_OBSOLETE is obsolete. Use PREF_VOICE_INPUT_KEY instead.
         const val PREF_VOICE_MODE_OBSOLETE = "voice_mode"
+        const val PREF_VOICE_PROVIDER = "pref_voice_provider"
         const val PREF_VOICE_INPUT_KEY = "pref_voice_input_key"
         const val PREF_EDIT_PERSONAL_DICTIONARY = "edit_personal_dictionary"
         const val PREF_CONFIGURE_DICTIONARIES_KEY = "configure_dictionaries_key"

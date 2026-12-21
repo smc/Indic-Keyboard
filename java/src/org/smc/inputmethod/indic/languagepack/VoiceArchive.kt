@@ -17,7 +17,13 @@ internal object VoiceArchive {
         if (it.isDirectory) it.name.toIntOrNull() else null
     }?.maxOrNull() ?: 0
 
-    fun install(dir: File, version: Int, expectedHash: String, names: Set<String>, source: InputStream) {
+    @JvmOverloads
+    fun install(dir: File, version: Int, expectedHash: String, names: Set<String>,
+                source: InputStream, cancelled: () -> Boolean = { false }) {
+        fun checkActive() {
+            if (cancelled()) throw java.util.concurrent.CancellationException()
+        }
+        checkActive()
         require(version > VoiceArchive.version(dir))
         val stage = File(dir, "staging")
         stage.deleteRecursively()
@@ -35,6 +41,7 @@ internal object VoiceArchive {
                     val dest = File(stage, entry.name)
                     dest.outputStream().use { out ->
                         while (true) {
+                            checkActive()
                             val n = zip.read(buffer)
                             if (n < 0) break
                             budget -= n
@@ -45,12 +52,13 @@ internal object VoiceArchive {
                     require(dest.length() > 0)
                 }
                 // The central directory and trailing bytes are also covered by the ZIP digest.
-                while (input.read(buffer) != -1) { /* drain */ }
+                while (input.read(buffer) != -1) checkActive()
             }
             require(remaining.isEmpty())
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             require(actual == expectedHash) { "Voice archive checksum mismatch" }
             val target = File(dir, version.toString())
+            checkActive()
             check(stage.renameTo(target))
             dir.listFiles()?.filter { it != target }?.forEach { it.deleteRecursively() }
         } finally {

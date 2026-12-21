@@ -40,6 +40,11 @@
     </PreferenceCategory>
     <PreferenceCategory android:key="group_typing">
         <PreferenceScreen
+            android:fragment="org.smc.inputmethod.indic.settings.VoiceSettingsFragment"
+            android:title="@string/settings_screen_voice"
+            android:icon="@drawable/ic_settings_voice"
+            android:key="screen_voice" />
+        <PreferenceScreen
             android:fragment="org.smc.inputmethod.indic.settings.CorrectionSettingsFragment"
             android:title="@string/settings_screen_correction"
             android:icon="@drawable/ic_settings_text"

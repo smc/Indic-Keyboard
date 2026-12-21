@@ -41,6 +41,22 @@ public class VoiceArchiveTest {
         return hash.toString();
     }
 
+    @Test public void cancelDuringInstallKeepsPreviousPackAndAllowsRetry() throws Exception {
+        File dir = temp.newFolder();
+        Set<String> files = archive.getKoyal();
+        byte[] bytes = zip(files);
+        String hash = digest(bytes);
+        archive.install(dir, 1, hash, files, new ByteArrayInputStream(bytes));
+        java.util.concurrent.atomic.AtomicInteger checks = new java.util.concurrent.atomic.AtomicInteger();
+        assertThrows(java.util.concurrent.CancellationException.class, () ->
+                archive.install(dir, 2, hash, files, new ByteArrayInputStream(bytes),
+                        () -> checks.incrementAndGet() == 3));
+        assertEquals(1, archive.version(dir));
+        assertFalse(new File(dir, "staging").exists());
+        archive.install(dir, 2, hash, files, new ByteArrayInputStream(bytes));
+        assertEquals(2, archive.version(dir));
+    }
+
     @Test public void installAndUpdate() throws Exception {
         for (Set<String> files : java.util.Arrays.asList(archive.getEnglish(), archive.getKoyal())) {
             File dir = temp.newFolder();

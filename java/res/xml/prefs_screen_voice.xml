@@ -1,0 +1,24 @@
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:title="@string/settings_screen_voice">
+    <CheckBoxPreference
+        android:key="pref_voice_input_key"
+        android:title="@string/voice_input"
+        android:defaultValue="false"
+        android:persistent="true" />
+
+    <ListPreference
+        android:key="pref_voice_provider"
+        android:title="@string/voice_provider"
+        android:dialogTitle="@string/voice_provider"
+        android:entries="@array/voice_providers"
+        android:entryValues="@array/voice_provider_values"
+        android:defaultValue="local"
+        app:useSimpleSummaryProvider="true" />
+
+    <PreferenceScreen
+        android:key="voice_languages"
+        android:fragment="org.smc.inputmethod.indic.settings.LanguageSettingsFragment"
+        android:title="@string/voice_manage_languages"
+        android:summary="@string/voice_manage_languages_summary" />
+</PreferenceScreen>

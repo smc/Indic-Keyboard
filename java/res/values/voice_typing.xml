@@ -9,9 +9,24 @@
     <string name="voice_continue">Continue without downloading</string>
     <string name="voice_download_size">Download · %1$d MB</string>
     <string name="voice_prompt_title">Voice typing in %1$s</string>
-    <string name="voice_prompt_message">Download once to speak offline. Your audio stays on this phone.</string>
+    <string name="voice_manage_languages">Offline voice languages</string>
+    <string name="voice_manage_languages_summary">Select a language to download or remove voice typing.</string>
     <string name="voice_not_now">Not now</string>
-    <string name="voice_system_input">Use system voice input</string>
+    <string name="settings_screen_voice">Voice input</string>
+    <string name="voice_provider">Voice input method</string>
+    <string name="voice_local_provider">Indic Keyboard (offline)</string>
+    <string name="voice_system_provider">System</string>
+    <string-array name="voice_providers">
+        <item>@string/voice_local_provider</item>
+        <item>@string/voice_system_provider</item>
+    </string-array>
+    <string-array name="voice_provider_values" translatable="false">
+        <item>local</item>
+        <item>system</item>
+    </string-array>
+    <string name="voice_download_prompt">Download %1$d MB for offline voice typing. Recording starts when the download finishes.</string>
+    <string name="voice_prompt_ready">Ready</string>
+    <string name="voice_unsupported">Offline voice typing is unavailable for this language. You can choose System in Voice input settings.</string>
     <string name="about_voice_typing">Voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> and <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Koyal</a>.</string>
     <string name="voice_failed">Could not install voice typing. Check your connection and free space.</string>
     <string name="voice_retry">Retry</string>

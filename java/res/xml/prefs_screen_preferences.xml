@@ -48,12 +48,6 @@
 
     <PreferenceCategory android:title="@string/pref_category_layout">
         <CheckBoxPreference
-            android:key="pref_voice_input_key"
-            android:title="@string/voice_input"
-            android:defaultValue="false"
-            android:persistent="true" />
-
-        <CheckBoxPreference
             android:key="pref_resize_keyboard"
             android:title="@string/prefs_resize_keyboard"
             android:defaultValue="false"

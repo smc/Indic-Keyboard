@@ -25,6 +25,13 @@ object VoiceDownloads {
     // A tap during cold start must not enqueue a second copy of a persisted job.
     private var initialized = false
     private val earlyRequests = mutableSetOf<String>()
+    // The main thread owns the map. The single worker owns each DownloadManager ID
+    // and all pending files, so cancelling and retrying cannot delete a newer job.
+    private class Job {
+        @Volatile var cancelled = false
+        var id = -1L
+    }
+    private val jobs = mutableMapOf<String, Job>()
     private val waiting = mutableSetOf<String>()
     private val states = mutableMapOf<String, State>()
     private var catalog = emptyMap<String, Pack>()
@@ -80,10 +87,14 @@ object VoiceDownloads {
                 if (catalog.isEmpty()) catalog = cached
                 for ((code, value) in initial) if (code !in states) states[code] = value
                 initialized = true
+                for ((pack, id) in resume) {
+                    val job = Job().apply { this.id = id }
+                    jobs[pack.code] = job
+                    worker.execute { poll(pack, job) }
+                }
                 earlyRequests.toList().forEach { request(it) }
                 earlyRequests.clear()
                 notifyChanged()
-                for ((pack, id) in resume) worker.execute { poll(pack, id) }
             }
         }
     }
@@ -158,30 +169,53 @@ object VoiceDownloads {
         }
     }
 
+    @JvmStatic fun cancel(code: String) {
+        earlyRequests.remove(code)
+        if (waiting.remove(code)) {
+            update(code, State(state(code).installed))
+            return
+        }
+        val job = jobs.remove(code) ?: return
+        job.cancelled = true
+        worker.execute {
+            cleanup(code, job)
+            // Installation may already have published a verified pack.
+            val version = VoiceArchive.version(dir(code))
+            main.post {
+                if (!state(code).busy && version > state(code).installed) update(code, State(version))
+            }
+        }
+        update(code, State(state(code).installed))
+    }
+
     private fun begin(code: String) {
         val pack = catalog[code]
         if (pack == null || pack.version <= state(code).installed) {
             update(code, State(state(code).installed, failed = pack == null))
             return
         }
+        val job = Job()
+        jobs[code] = job
         worker.execute {
-            var id = -1L
+            if (job.cancelled) return@execute
             try {
                 val request = DownloadManager.Request(Uri.parse(pack.url))
                     .setTitle(app.getString(R.string.voice_prompt_title, java.util.Locale.forLanguageTag(code).displayLanguage))
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                     .setDestinationInExternalFilesDir(app, "voice-dl", "voice-$code-${System.nanoTime()}.zip")
-                id = dm.enqueue(request)
-                pending(code).writeText(JSONObject().put("id", id)
+                job.id = dm.enqueue(request)
+                pending(code).writeText(JSONObject().put("id", job.id)
                     .put("pack", JSONObject(pack.json)).toString())
-                poll(pack, id)
+                poll(pack, job)
             } catch (e: Exception) {
-                finish(code, id, e)
+                finish(code, job, e)
             }
         }
     }
 
-    private fun poll(pack: Pack, id: Long) {
+    private fun poll(pack: Pack, job: Job) {
+        if (job.cancelled) return
+        val id = job.id
         val code = pack.code
         try {
             val cursor = checkNotNull(dm.query(DownloadManager.Query().setFilterById(id)))
@@ -195,38 +229,48 @@ object VoiceDownloads {
                     }
                     else -> {
                         val bytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        progress(code, (100 * bytes / pack.size).toInt().coerceIn(0, 99))
-                        worker.schedule({ poll(pack, id) }, 1, TimeUnit.SECONDS)
+                        progress(code, job, (100 * bytes / pack.size).toInt().coerceIn(0, 99))
+                        worker.schedule({ poll(pack, job) }, 1, TimeUnit.SECONDS)
                         return
                     }
                 }
             }
             if (VoiceArchive.version(dir(code)) < pack.version) {
-                progress(code, LanguagePackDownloadManager.INSTALLING)
+                progress(code, job, LanguagePackDownloadManager.INSTALLING)
                 val names = if (code == "en") VoiceArchive.english else VoiceArchive.koyal
                 val uri = checkNotNull(dm.getUriForDownloadedFile(id))
                 checkNotNull(app.contentResolver.openInputStream(uri)).use {
-                    VoiceArchive.install(dir(code), pack.version, pack.hash, names, it)
+                    VoiceArchive.install(dir(code), pack.version, pack.hash, names, it) { job.cancelled }
                 }
             }
-            finish(code, id, null)
+            finish(code, job, null)
         } catch (e: Exception) {
-            finish(code, id, e)
+            finish(code, job, e)
         }
     }
 
-    private fun progress(code: String, value: Int) {
+    private fun progress(code: String, job: Job, value: Int) {
         main.post {
-            if (state(code).progress != value) update(code, state(code).copy(progress = value))
+            if (jobs[code] === job && state(code).progress != value) update(code, state(code).copy(progress = value))
         }
     }
 
-    private fun finish(code: String, id: Long, error: Exception?) {
-        if (error != null) Log.w(TAG, "Voice pack failed for $code", error)
+    private fun cleanup(code: String, job: Job) {
         pending(code).delete()
-        if (id >= 0) runCatching { dm.remove(id) }
+        if (job.id >= 0) runCatching { dm.remove(job.id) }
+        job.id = -1L
+    }
+
+    private fun finish(code: String, job: Job, error: Exception?) {
+        if (job.cancelled) return
+        if (error != null) Log.w(TAG, "Voice pack failed for $code", error)
+        cleanup(code, job)
         val version = VoiceArchive.version(dir(code))
-        main.post { update(code, State(version, failed = error != null)) }
+        main.post {
+            if (jobs[code] !== job) return@post
+            jobs.remove(code)
+            update(code, State(version, failed = error != null))
+        }
     }
 
     fun remove(code: String) {

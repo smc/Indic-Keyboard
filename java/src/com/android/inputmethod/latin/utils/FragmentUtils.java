@@ -30,6 +30,7 @@ import org.smc.inputmethod.indic.settings.GestureSettingsFragment;
 import org.smc.inputmethod.indic.settings.LanguageLayoutSettingsFragment;
 import org.smc.inputmethod.indic.settings.LanguageSettingsFragment;
 import org.smc.inputmethod.indic.settings.PreferencesSettingsFragment;
+import org.smc.inputmethod.indic.settings.VoiceSettingsFragment;
 import org.smc.inputmethod.indic.settings.SettingsFragment;
 import org.smc.inputmethod.indic.settings.ThemeSettingsFragment;
 import org.smc.inputmethod.indic.spellcheck.SpellCheckerSettingsFragment;
@@ -46,6 +47,7 @@ public class FragmentUtils {
         sLatinImeFragments.add(DictionarySettingsFragment.class.getName());
         sLatinImeFragments.add(AboutPreferences.class.getName());
         sLatinImeFragments.add(PreferencesSettingsFragment.class.getName());
+        sLatinImeFragments.add(VoiceSettingsFragment.class.getName());
         sLatinImeFragments.add(AppearanceSettingsFragment.class.getName());
         sLatinImeFragments.add(ThemeSettingsFragment.class.getName());
         sLatinImeFragments.add(LanguageSettingsFragment.class.getName());
