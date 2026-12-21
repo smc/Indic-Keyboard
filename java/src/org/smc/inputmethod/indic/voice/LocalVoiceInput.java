@@ -2,6 +2,7 @@
 package org.smc.inputmethod.indic.voice;
 
 import org.smc.inputmethod.indic.languagepack.VoiceDownloads;
+import org.smc.inputmethod.indic.voice.VoiceSessionStats.Failure;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.media.*;
@@ -17,6 +18,9 @@ import java.util.function.BooleanSupplier;
 
 /** Continuous local dictation using bounded independent utterances. Results auto-insert only into the unchanged originating editor. */
 public final class LocalVoiceInput {
+    public static final int PREVIEW_PAUSE_MS = 320;
+    public static final int FINAL_PAUSE_MS = 1120;
+    private static final int PREVIEW_FRAMES = PREVIEW_PAUSE_MS * 16 / SpeechSegmenter.FRAME;
     public enum State { LISTENING, SPEAKING, PROCESSING, PAUSED, FINISHING }
     public interface Host {
         EditorInfo editor();
@@ -61,10 +65,12 @@ public final class LocalVoiceInput {
         volatile KoyalRecognizer recognizer;
         final LinkedBlockingDeque<Chunk> segments;
         final boolean english;
+        final VoiceSessionStats stats;
         final java.io.File model;
         Session(String code, java.io.File model) {
             english = "en".equals(code);
             this.model = model;
+            stats = new VoiceSessionStats(code, VoiceDownloads.state(code).getInstalled());
             segments = new LinkedBlockingDeque<>(english ? 100 : 4);
         }
         int utterance;
@@ -179,13 +185,16 @@ public final class LocalVoiceInput {
         });
     }
     private static String string(CharSequence s) { return s == null ? null : s.toString(); }
+    private static final class QueueFull extends IllegalStateException {
+        QueueFull() { super("Recognition cannot keep up. Please try shorter dictation."); }
+    }
     private void enqueue(Session s, float[] pcm) { enqueue(s,pcm,true); }
     private void enqueue(Session s, float[] pcm, boolean terminal) {
         if (s.english) {
             // Streaming requires every PCM block, including a flush marker on pause.
             if (s.cancelled.get() || !s.segments.offer(new Chunk(pcm,terminal,0))) {
                 Arrays.fill(pcm,0);
-                if (!s.cancelled.get()) throw new IllegalStateException("Recognition cannot keep up.");
+                if (!s.cancelled.get()) throw new QueueFull();
             }
             return;
         }
@@ -197,14 +206,15 @@ public final class LocalVoiceInput {
             if (terminal) s.utterance++;
             if (s.cancelled.get() || !s.segments.offer(chunk)) {
                 Arrays.fill(pcm,0);
-                if (terminal && !s.cancelled.get()) throw new IllegalStateException("Recognition cannot keep up. Please try shorter dictation.");
+                if (terminal && !s.cancelled.get()) throw new QueueFull();
             }
         }
     }
     private void record(Session s, int generation) throws Exception {
         short[] buffer = new short[s.english ? 1600 : SpeechSegmenter.FRAME];
         float floor = 0.003f;
-        try (SpeechSegmenter segmenter = s.english ? null : new SpeechSegmenter(vadModel(context),1120)) {
+        try (SpeechSegmenter segmenter = s.english ? null : new SpeechSegmenter(vadModel(context),FINAL_PAUSE_MS)) {
+            s.stats.captureError = Failure.MICROPHONE_FAILED;
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             if (min <= 0) throw new IllegalStateException("16 kHz recording is not supported");
             synchronized (s) {
@@ -217,6 +227,7 @@ public final class LocalVoiceInput {
             }
             int frames = 0, sincePreview = 0, quietFrames = 0;
             while (!captureEnded(s,generation)) {
+                s.stats.captureError = Failure.MICROPHONE_FAILED;
                 int filled = 0;
                 while (filled < buffer.length && !captureEnded(s,generation)) {
                     int n = s.recorder.read(buffer, filled, buffer.length-filled);
@@ -235,21 +246,24 @@ public final class LocalVoiceInput {
                             pcm[i]=buffer[i]/32768f;
                             energy+=pcm[i]*pcm[i];
                         }
-                        // This level gate drives only the animation. Moonshine owns speech detection.
+                        // This level gate drives animation and estimates speech duration. Moonshine owns speech detection.
                         float rms=(float)Math.sqrt(energy/filled);
                         boolean speaking=rms>Math.max(.008f, floor*2.5f);
                         if(!speaking) floor=.9f*floor+.1f*rms;
+                        if (speaking) s.stats.speechSamples += filled;
                         meter(s,speaking?Math.min(1f,rms*20):0f,speaking);
                         enqueue(s,pcm,false);
                         continue;
                     }
+                    s.stats.captureError = Failure.VAD_FAILED;
                     float[] segment = segmenter.accept(buffer,filled);
                     long level=segmenter.meter();
+                    if ((level & 1L) != 0) s.stats.speechSamples += filled;
                     if ((++frames & 1) == 0) meter(s,level);
                     quietFrames=(level&1L)!=0 ? 0 : quietFrames+1;
                     sincePreview++;
                     if (segment != null) { enqueue(s,segment); sincePreview=0; }
-                    else if (sincePreview>=30 || (quietFrames==10 && sincePreview>=10)) {
+                    else if (sincePreview>=30 || (quietFrames==PREVIEW_FRAMES && sincePreview>=PREVIEW_FRAMES)) {
                         float[] preview=segmenter.preview();
                         if (preview!=null) enqueue(s,preview,false);
                         sincePreview=0;
@@ -257,6 +271,7 @@ public final class LocalVoiceInput {
                 }
             }
             if (!s.cancelled.get()) {
+                s.stats.captureError = Failure.VAD_FAILED;
                 float[] segment = s.english ? new float[0] : segmenter.finish();
                 if (segment != null) enqueue(s,segment);
             }
@@ -271,10 +286,13 @@ public final class LocalVoiceInput {
         }
     }
 
-    private void failed(Session s, Throwable e) {
+    private void failed(Session s, Throwable e, Failure stage) {
         main.post(() -> {
             if (current != s || s.cancelled.get()) return;
-            cancel(); message("Voice typing failed: " + e.getMessage());
+            Failure failure = e instanceof OutOfMemoryError ? Failure.OUT_OF_MEMORY
+                    : e instanceof QueueFull ? Failure.QUEUE_FULL : stage;
+            finish(false, failure);
+            message("Voice typing failed: " + failure.name());
         });
     }
     private void capture(Session s, int generation) {
@@ -288,11 +306,12 @@ public final class LocalVoiceInput {
                 }
                 enqueue(s, pcm, testAudio.terminal());
             }
-        } catch (Exception | LinkageError | OutOfMemoryError e) { failed(s, e); }
+        } catch (Exception | LinkageError | OutOfMemoryError e) { failed(s, e, s.stats.captureError); }
         finally { release(s); s.captures.decrementAndGet(); }
     }
     private void transcribe(Session s) {
         KoyalRecognizer recognizer = null;
+        long loading = SystemClock.elapsedRealtime();
         try (MoonshineStream stream = s.english && !s.cancelled.get()
                 ? new MoonshineStream(s.model.getAbsolutePath(), (text, complete) -> main.post(() -> {
                     if (current == s && !s.cancelled.get()) applyDraft(s, text, complete);
@@ -300,26 +319,35 @@ public final class LocalVoiceInput {
             // Warm the model concurrently with initial capture, not after the first pause.
             if (!s.english && testTranscriber == null && !s.cancelled.get())
                 s.recognizer = recognizer = new KoyalRecognizer(s.model, KoyalModel.frontend(context));
+            if (!s.cancelled.get()) s.stats.loadMs = SystemClock.elapsedRealtime() - loading;
             while (!s.cancelled.get() && (!s.stop || s.captures.get() > 0 || !s.segments.isEmpty())) {
                 Chunk chunk = s.segments.poll(100, TimeUnit.MILLISECONDS);
                 if (chunk == null) continue;
                 float[] pcm=chunk.audio;
                 if (stream != null) {
+                    long begin = System.nanoTime();
                     try { stream.accept(pcm, chunk.terminal); }
-                    finally { Arrays.fill(pcm, 0); }
+                    finally {
+                        s.stats.inferenceNs += System.nanoTime() - begin;
+                        Arrays.fill(pcm, 0);
+                    }
                     continue;
                 }
                 main.post(() -> {
                     if (current == s) { s.transcribing = true; publish(s); }
                 });
                 String text;
+                long begin = System.nanoTime();
                 try {
                     if (testTranscriber != null) text = testTranscriber.recognize(pcm, s.cancelled);
                     else {
                         if (recognizer == null) s.recognizer = recognizer = new KoyalRecognizer(s.model, KoyalModel.frontend(context));
                         text = recognizer.recognize(pcm, s.cancelled);
                     }
-                } finally { Arrays.fill(pcm, 0); }
+                } finally {
+                    s.stats.inferenceNs += System.nanoTime() - begin;
+                    Arrays.fill(pcm, 0);
+                }
                 CountDownLatch applied = new CountDownLatch(1);
                 final String result = text;
                 main.post(() -> {
@@ -334,12 +362,13 @@ public final class LocalVoiceInput {
                 });
                 while (!s.cancelled.get() && !applied.await(100, TimeUnit.MILLISECONDS)) { }
             }
-        } catch (Exception | LinkageError | OutOfMemoryError e) { failed(s, e); }
+        } catch (Exception | LinkageError | OutOfMemoryError e) { failed(s, e,
+                s.stats.loadMs < 0 ? Failure.MODEL_LOAD_FAILED : Failure.TRANSCRIPTION_FAILED); }
         finally {
-            if (recognizer != null) try { recognizer.close(); } catch (Exception e) { failed(s, e); }
+            if (recognizer != null) try { recognizer.close(); } catch (Exception e) { failed(s, e, Failure.TRANSCRIPTION_FAILED); }
             Chunk pending;
             while ((pending = s.segments.poll()) != null) Arrays.fill(pending.audio, 0);
-            main.post(() -> { if (current == s) cancel(); busy = false; });
+            main.post(() -> { if (current == s) finish(true, null); busy = false; });
         }
     }
     private static void release(Session s) {
@@ -381,7 +410,12 @@ public final class LocalVoiceInput {
             cancel(); return;
         }
         if (text.isEmpty()) {
-            if (terminal && s.draft!=null) { connection.finishComposingText(); s.draft=null; s.inserted++; }
+            if (terminal && s.draft!=null) {
+                boolean finalized = connection.finishComposingText();
+                s.draft = null;
+                if (finalized) s.inserted++;
+                else finish(false, Failure.INSERTION_FAILED);
+            }
             return;
         }
         if (s.draft==null) s.draftStart=Math.min(s.selectionStart,s.selectionEnd);
@@ -398,7 +432,7 @@ public final class LocalVoiceInput {
             ok=s.draft==null || connection.setComposingRegion(s.draftStart,s.draftStart+s.draft.length());
             if(ok) ok=terminal ? connection.commitText(text,1) : connection.setComposingText(styledDraft(text),1);
         } finally { connection.endBatchEdit(); inserting=false; }
-        if(!ok) { cancel(); message("This editor does not support provisional voice text."); return; }
+        if(!ok) { finish(false, Failure.INSERTION_FAILED); message("This editor does not support provisional voice text."); return; }
         s.draft=terminal?null:text;
         if(terminal)s.inserted++;
         s.before=string(connection.getTextBeforeCursor(64,0));
@@ -442,10 +476,12 @@ public final class LocalVoiceInput {
                 || !java.util.Objects.equals(s.selection, string(s.connection.getSelectedText(0)))) cancel();
     }
     /** Called before editor/keyboard lifecycle transitions and selection/input changes. */
-    public void cancel() {
+    public void cancel() { finish(false, null); }
+    private void finish(boolean completed, Failure error) {
         Session s = current; current = null;
         if (s == null) return;
         s.cancelled.set(true); s.stop = true;
+        s.stats.finish(context, completed, s.inserted > 0, error);
         KoyalRecognizer recognizer = s.recognizer;
         if (recognizer != null) recognizer.cancel();
         synchronized (s) {

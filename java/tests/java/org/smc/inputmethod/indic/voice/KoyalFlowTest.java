@@ -57,6 +57,32 @@ public class KoyalFlowTest {
         AtomicBoolean supplied = new AtomicBoolean();
         return (c,s) -> supplied.getAndSet(true) ? null : pcm.clone();
     }
+    private org.json.JSONObject lastSession() throws Exception {
+        CompletableFuture<org.json.JSONObject> result = new CompletableFuture<>();
+        VoiceSessionStats.Companion.read(context, data -> {
+            result.complete(data);
+            return kotlin.Unit.INSTANCE;
+        });
+        return result.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test public void diagnosticsOnlySaveFailureCode() throws Exception {
+        EditorHost host = new EditorHost();
+        LocalVoiceInput input = new LocalVoiceInput(context, host, once(new float[8000]), (pcm,c) -> {
+            throw new IllegalStateException("private details");
+        });
+        try {
+            ui(() -> input.start("ml"));
+            assertTrue(host.hidden.await(10, TimeUnit.SECONDS));
+            org.json.JSONObject data = lastSession();
+            assertEquals("TRANSCRIPTION_FAILED", data.getString("error"));
+            assertFalse(data.getBoolean("completed"));
+            assertFalse(data.getBoolean("inserted"));
+            assertFalse(data.toString().contains("private details"));
+            assertFalse(data.toString().contains("prefix"));
+        } finally { ui(input::destroy); }
+    }
+
     @Test public void englishSpeechStreamsIntoEditor() throws Exception {
         float[] audio = fixture("english.pcm");
         EditorHost host = new EditorHost();
@@ -123,6 +149,14 @@ public class KoyalFlowTest {
             assertEquals(2, host.inserts); assertEquals(1, host.hidden.getCount());
             ui(() -> { input.selectionChanged(host.view.getSelectionStart(), host.view.getSelectionEnd()); host.stop.run(); });
             assertTrue(host.hidden.await(10, TimeUnit.SECONDS));
+            org.json.JSONObject data = lastSession();
+            assertTrue(data.getBoolean("completed"));
+            assertTrue(data.getBoolean("inserted"));
+            assertFalse(data.has("error"));
+            assertEquals("ml", data.getString("language"));
+            assertTrue(data.getLong("ramMb") > 0);
+            assertTrue(data.getLong("inferenceMs") >= 0);
+            assertFalse(data.toString().contains("first."));
         } finally { ui(input::destroy); }
     }
     @Test public void cancelledSessionDiscardsAllQueuedSegments() throws Exception {
@@ -220,6 +254,10 @@ public class KoyalFlowTest {
             release.countDown(); executor.submit(() -> {}).get(10, TimeUnit.SECONDS);
             instrumentation.waitForIdleSync();
             assertEquals("prefix ", host.text()); assertEquals(0, host.inserts);
+            org.json.JSONObject data = lastSession();
+            assertFalse(data.getBoolean("completed"));
+            assertFalse(data.getBoolean("inserted"));
+            assertFalse(data.has("error"));
         } finally { release.countDown(); ui(input::destroy); }
     }
     @Test public void actualMutedEmulatorMicrophoneStaysOpenAcrossSilenceAndStops() throws Exception {

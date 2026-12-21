@@ -6,7 +6,7 @@ import com.android.inputmethod.latin.BuildConfig
 import com.android.inputmethod.latin.R
 
 /** Supported voice pack formats and their display metadata. */
-enum class VoiceTyping(@param:StringRes private val model: Int, val sizeMb: Int, val format: String) {
+enum class VoiceTyping(@param:StringRes val model: Int, val sizeMb: Int, val format: String) {
     ENGLISH(R.string.voice_moonshine, 142, "moonshine-streaming-ort"),
     INDIC(R.string.voice_koyal, 201, "koyal-tdt-int8-onnx");
 

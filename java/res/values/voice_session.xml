@@ -1,0 +1,25 @@
+<resources>
+    <string name="voice_last_session">Last voice session</string>
+    <string name="voice_session_none">No local voice session yet</string>
+    <string name="voice_session_status">Status</string>
+    <string name="voice_session_error">Error</string>
+    <string name="voice_session_ram">Available RAM</string>
+    <string name="voice_session_model">Model name</string>
+    <string name="voice_session_version">Model pack version</string>
+    <string name="voice_session_language">Language</string>
+    <string name="voice_session_load">Model loading</string>
+    <string name="voice_session_speech">Speech duration</string>
+    <string name="voice_session_inference">Transcription time</string>
+    <string name="voice_session_pause">Pause detection</string>
+    <string name="voice_session_insert">Text insertion</string>
+    <string name="voice_session_success">Successful</string>
+    <string name="voice_session_failed">Failed</string>
+    <string name="voice_session_empty">No text recognized</string>
+    <string name="voice_session_interrupted">Interrupted</string>
+    <string name="voice_session_skipped">Not attempted</string>
+    <string name="voice_session_automatic">Automatic</string>
+    <string name="voice_session_windows">%1$,d ms draft\n%2$,d ms final</string>
+    <string name="voice_session_ms">%1$,d ms</string>
+    <string name="voice_session_seconds">≈ %1$.1f s</string>
+    <string name="voice_session_mb">%1$,d MB</string>
+</resources>

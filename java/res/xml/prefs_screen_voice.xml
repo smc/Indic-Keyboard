@@ -21,4 +21,5 @@
         android:fragment="org.smc.inputmethod.indic.settings.LanguageSettingsFragment"
         android:title="@string/voice_manage_languages"
         android:summary="@string/voice_manage_languages_summary" />
+    <PreferenceCategory android:key="voice_diagnostics" android:title="@string/voice_last_session" />
 </PreferenceScreen>
