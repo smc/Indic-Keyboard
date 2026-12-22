@@ -1,2 +1,4 @@
 include ':ime'
 project(':ime').projectDir = new File(settingsDir, '../ime')
+include ':voiceNative'
+project(':voiceNative').projectDir = new File(settingsDir, 'native')

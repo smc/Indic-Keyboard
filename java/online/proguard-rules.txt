@@ -1,0 +1,3 @@
+# JNI entry points and Moonshine's private callback.
+-keep class org.smc.inputmethod.indic.voice.NativeVoice { *; }
+-keep class org.smc.inputmethod.indic.voice.MoonshineStream { *; }

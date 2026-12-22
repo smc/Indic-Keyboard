@@ -5,8 +5,8 @@
 # libjni_latinime registers a fixed set of classes by literal name (FindClass +
 # RegisterNatives in native/jni/jni_common.cpp) and links native methods by JNI
 # name-mangling. Keep these classes and their native methods from being removed
-# by the shrinker.
--keepclasseswithmembers,includedescriptorclasses class * {
+# by the shrinker. Speech JNI entry points have separate online-only rules.
+-keepclasseswithmembers,includedescriptorclasses class !org.smc.inputmethod.indic.voice.**,** {
     native <methods>;
 }
 
@@ -25,7 +25,3 @@
 # and SettingsActivity instantiates them from that string, so the shrinker must
 # not drop them.
 -keep public class * extends androidx.fragment.app.Fragment
-
-# JNI entry points and Moonshine's private callback.
--keep class org.smc.inputmethod.indic.voice.NativeVoice { *; }
--keep class org.smc.inputmethod.indic.voice.MoonshineStream { *; }
