@@ -301,7 +301,7 @@ class LanguageLayoutSettingsFragment : SubScreenFragment(),
 
     private fun confirmVoiceRemoval(code: String) {
         MaterialAlertDialogBuilder(requireContext())
-            .setMessage(getString(R.string.voice_remove, englishName))
+            .setMessage(getString(R.string.voice_remove, VoiceTyping.forLanguage(code)?.languageNames() ?: englishName))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.language_pack_remove) { _, _ -> VoiceDownloads.remove(code) }
             .show()

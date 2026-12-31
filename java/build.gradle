@@ -111,6 +111,9 @@ android {
         online {
             manifest.srcFile 'online/AndroidManifest.xml'
             assets.srcDirs = ['online/assets']
+            // Optional offline fixtures for testing before the language-pack release.
+            def localPacks = providers.gradleProperty('localVoiceAssets').orNull
+            if (localPacks) assets.srcDir file(localPacks)
         }
         androidTest.setRoot('tests')
         test.setRoot('unitTests')

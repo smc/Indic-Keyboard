@@ -1,1 +1,0 @@
-VERS_1.23.2 { global: OrtGetApiBase; OrtSessionOptionsAppendExecutionProvider_CPU; local: *; };

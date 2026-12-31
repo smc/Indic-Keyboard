@@ -76,7 +76,7 @@ class VoiceSettingsFragment : SubScreenFragment() {
         row(R.string.voice_session_load, measure("loadMs", R.string.voice_session_ms))
         row(R.string.voice_session_speech, getString(R.string.voice_session_seconds, data.optLong("speechMs") / 1000.0))
         row(R.string.voice_session_inference, measure("inferenceMs", R.string.voice_session_ms))
-        row(R.string.voice_session_pause, if (model == VoiceTyping.ENGLISH)
+        row(R.string.voice_session_pause, if (model.streaming)
             getString(R.string.voice_session_automatic)
         else getString(R.string.voice_session_windows, LocalVoiceInput.PREVIEW_PAUSE_MS, LocalVoiceInput.FINAL_PAUSE_MS))
         row(R.string.voice_session_insert, getString(when {

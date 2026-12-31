@@ -2,6 +2,7 @@
 package org.smc.inputmethod.indic.voice;
 
 import org.smc.inputmethod.indic.languagepack.VoiceDownloads;
+import org.smc.inputmethod.indic.VoiceTyping;
 import org.smc.inputmethod.indic.voice.VoiceSessionStats.Failure;
 import android.content.*;
 import android.content.pm.PackageManager;
@@ -64,17 +65,20 @@ public final class LocalVoiceInput {
         AudioRecord recorder;
         volatile KoyalRecognizer recognizer;
         final LinkedBlockingDeque<Chunk> segments;
-        final boolean english;
+        final String code;
+        final boolean streaming;
         final VoiceSessionStats stats;
         final java.io.File model;
         Session(String code, java.io.File model) {
-            english = "en".equals(code);
+            this.code = code;
+            VoiceTyping pack = VoiceTyping.forLanguage(code);
+            streaming = pack != null && pack.getStreaming();
             this.model = model;
             stats = new VoiceSessionStats(code, VoiceDownloads.state(code).getInstalled());
-            segments = new LinkedBlockingDeque<>(english ? 100 : 4);
+            segments = new LinkedBlockingDeque<>(streaming ? 100 : 4);
         }
         int utterance;
-        String draft;
+        String draft, replacedSelection;
         int draftStart;
         final java.util.ArrayDeque<Integer> ownSelections = new java.util.ArrayDeque<>();
         final AtomicInteger captures = new AtomicInteger();
@@ -191,7 +195,7 @@ public final class LocalVoiceInput {
     }
     private void enqueue(Session s, float[] pcm) { enqueue(s,pcm,true); }
     private void enqueue(Session s, float[] pcm, boolean terminal) {
-        if (s.english) {
+        if (s.streaming) {
             // Streaming requires every PCM block, including a flush marker on pause.
             if (s.cancelled.get() || !s.segments.offer(new Chunk(pcm,terminal,0))) {
                 Arrays.fill(pcm,0);
@@ -212,9 +216,9 @@ public final class LocalVoiceInput {
         }
     }
     private void record(Session s, int generation) throws Exception {
-        short[] buffer = new short[s.english ? 1600 : SpeechSegmenter.FRAME];
+        short[] buffer = new short[s.streaming ? 1600 : SpeechSegmenter.FRAME];
         float floor = 0.003f;
-        try (SpeechSegmenter segmenter = s.english ? null : new SpeechSegmenter(vadModel(context),FINAL_PAUSE_MS)) {
+        try (SpeechSegmenter segmenter = s.streaming ? null : new SpeechSegmenter(vadModel(context),FINAL_PAUSE_MS)) {
             s.stats.captureError = Failure.MICROPHONE_FAILED;
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             if (min <= 0) throw new IllegalStateException("16 kHz recording is not supported");
@@ -245,14 +249,14 @@ public final class LocalVoiceInput {
                 }
                 if (s.cancelled.get()) break;
                 if (filled > 0) {
-                    if (s.english) {
+                    if (s.streaming) {
                         float[] pcm=new float[filled];
                         double energy=0;
                         for(int i=0;i<filled;i++) {
                             pcm[i]=buffer[i]/32768f;
                             energy+=pcm[i]*pcm[i];
                         }
-                        // This level gate drives animation and estimates speech duration. Moonshine owns speech detection.
+                        // This level gate drives animation and estimates speech duration. TinyASR owns speech detection.
                         float rms=(float)Math.sqrt(energy/filled);
                         boolean speaking=rms>Math.max(.008f, floor*2.5f);
                         if(!speaking) floor=.9f*floor+.1f*rms;
@@ -278,7 +282,7 @@ public final class LocalVoiceInput {
             }
             if (!s.cancelled.get()) {
                 s.stats.captureError = Failure.VAD_FAILED;
-                float[] segment = s.english ? new float[0] : segmenter.finish();
+                float[] segment = s.streaming ? new float[0] : segmenter.finish();
                 if (segment != null) enqueue(s,segment);
             }
         } finally { Arrays.fill(buffer, (short)0); release(s); }
@@ -318,12 +322,12 @@ public final class LocalVoiceInput {
     private void transcribe(Session s) {
         KoyalRecognizer recognizer = null;
         long loading = SystemClock.elapsedRealtime();
-        try (MoonshineStream stream = s.english && !s.cancelled.get()
-                ? new MoonshineStream(s.model.getAbsolutePath(), (text, complete) -> main.post(() -> {
+        try (TinyAsrStream stream = s.streaming && !s.cancelled.get()
+                ? new TinyAsrStream(s.model.getAbsolutePath(), s.code, (text, complete) -> main.post(() -> {
                     if (current == s && !s.cancelled.get()) applyDraft(s, text, complete);
                 })) : null) {
             // Warm the model concurrently with initial capture, not after the first pause.
-            if (!s.english && testTranscriber == null && !s.cancelled.get())
+            if (!s.streaming && testTranscriber == null && !s.cancelled.get())
                 s.recognizer = recognizer = new KoyalRecognizer(s.model, KoyalModel.frontend(context));
             if (!s.cancelled.get()) s.stats.loadMs = SystemClock.elapsedRealtime() - loading;
             while (!s.cancelled.get() && (!s.stop || s.captures.get() > 0 || !s.segments.isEmpty())) {
@@ -415,7 +419,8 @@ public final class LocalVoiceInput {
         if (s.draft!=null && !s.draft.equals(string(connection.getTextBeforeCursor(s.draft.length(),0)))) {
             cancel(); return;
         }
-        if (text.isEmpty()) {
+        boolean withdrawn = s.streaming && !terminal && text.isEmpty() && s.draft!=null;
+        if (text.isEmpty() && !withdrawn) {
             if (terminal && s.draft!=null) {
                 boolean finalized = connection.finishComposingText();
                 s.draft = null;
@@ -424,22 +429,29 @@ public final class LocalVoiceInput {
             }
             return;
         }
-        if (s.draft==null) s.draftStart=Math.min(s.selectionStart,s.selectionEnd);
+        if (s.draft==null) {
+            s.draftStart=Math.min(s.selectionStart,s.selectionEnd);
+            if (s.streaming && !terminal) s.replacedSelection = s.selection;
+        }
         String beforeDraft=s.draft==null ? s.before : string(connection.getTextBeforeCursor(s.draft.length()+1,0));
         boolean space=s.draft!=null ? s.draft.startsWith(" ")
                 : s.inserted>0 && beforeDraft!=null && !beforeDraft.isEmpty()
                     && !Character.isWhitespace(beforeDraft.charAt(beforeDraft.length()-1));
-        if(space&&!Character.isWhitespace(text.charAt(0))) text=" "+text;
+        if (withdrawn) text = s.replacedSelection == null ? "" : s.replacedSelection;
+        else if(space&&!Character.isWhitespace(text.charAt(0))) text=" "+text;
         inserting=true;
         connection.beginBatchEdit();
         boolean ok;
         try {
             // Re-establish exactly the verified draft range if the editor dropped its composing span.
             ok=s.draft==null || connection.setComposingRegion(s.draftStart,s.draftStart+s.draft.length());
-            if(ok) ok=terminal ? connection.commitText(text,1) : connection.setComposingText(styledDraft(text),1);
+            if(ok) ok=(terminal || withdrawn) ? connection.commitText(text,1) : connection.setComposingText(styledDraft(text),1);
+            if(ok && withdrawn && !text.isEmpty())
+                ok=connection.setSelection(s.draftStart,s.draftStart+text.length());
         } finally { connection.endBatchEdit(); inserting=false; }
         if(!ok) { finish(false, Failure.INSERTION_FAILED); message("This editor does not support provisional voice text."); return; }
-        s.draft=terminal?null:text;
+        s.draft=(terminal || withdrawn)?null:text;
+        if (s.draft==null) s.replacedSelection=null;
         if(terminal)s.inserted++;
         s.before=string(connection.getTextBeforeCursor(64,0));
         s.after=string(connection.getTextAfterCursor(64,0));
@@ -496,7 +508,7 @@ public final class LocalVoiceInput {
         // Leave visible draft text in place on cancellation; never rewrite a changed editor.
         if (s.draft!=null && host.connection()==s.connection && host.editor()==s.editor)
             s.connection.finishComposingText();
-        s.before = s.after = s.selection = null;
+        s.before = s.after = s.selection = s.replacedSelection = null;
         host.compositionEnded();
         host.hideStatus();
     }

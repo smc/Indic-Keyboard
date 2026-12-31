@@ -58,7 +58,7 @@ public class VoiceArchiveTest {
     }
 
     @Test public void installAndUpdate() throws Exception {
-        for (Set<String> files : java.util.Arrays.asList(archive.getEnglish(), archive.getKoyal())) {
+        for (Set<String> files : java.util.Arrays.asList(archive.getTiny(), archive.getKoyal())) {
             File dir = temp.newFolder();
             byte[] bytes = zip(files);
             for (int version = 1; version <= 2; version++) {

@@ -8,18 +8,15 @@ LOCAL_LDFLAGS := -L$(LOCAL_PATH)/build/ortNative/jni/$(TARGET_ARCH_ABI) -lkoyalo
 include $(BUILD_SHARED_LIBRARY)
 
 include $(CLEAR_VARS)
-LOCAL_MODULE := moonshine_input
-LOCAL_SRC_FILES := moonshine_input.cpp
-LOCAL_CPPFLAGS := -std=c++17 -fexceptions -O2 -Wall
-LOCAL_LDFLAGS := -L$(LOCAL_PATH)/build/ortNative/jni/$(TARGET_ARCH_ABI) -Wl,-z,max-page-size=16384
-LOCAL_LDLIBS := -lmoonshine
-include $(BUILD_SHARED_LIBRARY)
+LOCAL_MODULE := tinyasr
+LOCAL_SRC_FILES := build/tinyasr/$(TARGET_ARCH_ABI)/libtinyasr.a
+include $(PREBUILT_STATIC_LIBRARY)
 
-# Moonshine looks for libonnxruntime.so. Only the compatibility exports live here.
 include $(CLEAR_VARS)
-LOCAL_MODULE := onnxruntime
-LOCAL_SRC_FILES := moonshine_ort.c
-LOCAL_C_INCLUDES := $(LOCAL_PATH)/build/ortNative/headers
-LOCAL_LDFLAGS := -L$(LOCAL_PATH)/build/ortNative/jni/$(TARGET_ARCH_ABI) -Wl,--version-script=$(LOCAL_PATH)/moonshine_ort.map,-z,max-page-size=16384
-LOCAL_LDLIBS := -lkoyalort124
+LOCAL_MODULE := tinyasr_input
+LOCAL_SRC_FILES := tinyasr_input.cpp
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/build/tinyasr
+LOCAL_STATIC_LIBRARIES := tinyasr
+LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384 -Wl,--exclude-libs,ALL
+LOCAL_LDLIBS := -ldl -llog -lm
 include $(BUILD_SHARED_LIBRARY)

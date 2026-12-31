@@ -1,6 +1,6 @@
 <resources>
     <string name="voice_typing_title">Voice typing</string>
-    <string name="voice_moonshine" translatable="false">Moonshine Small</string>
+    <string name="voice_tinyasr" translatable="false">TinyASR</string>
     <string name="voice_koyal" translatable="false">Koyal 120M</string>
     <string name="voice_model_summary">%1$s · About %2$d MB</string>
     <string name="voice_setup_title">Add voice typing?</string>
@@ -27,7 +27,7 @@
     <string name="voice_download_prompt">Download %1$d MB for offline voice typing. Recording starts when the download finishes.</string>
     <string name="voice_prompt_ready">Ready</string>
     <string name="voice_unsupported">Offline voice typing is unavailable for this language. You can choose System in Voice input settings.</string>
-    <string name="about_voice_typing">Voice typing by <a href="https://github.com/moonshine-ai/moonshine">Moonshine AI</a> and <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Koyal</a>.</string>
+    <string name="about_voice_typing">Voice typing by <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> and <a href="https://huggingface.co/collections/adalat-ai/koyal-onnx">Koyal</a>.</string>
     <string name="voice_failed">Could not install voice typing. Check your connection and free space.</string>
     <string name="voice_retry">Retry</string>
     <string name="voice_remove">Remove voice typing for %1$s? Your dictionary and layouts will stay installed.</string>

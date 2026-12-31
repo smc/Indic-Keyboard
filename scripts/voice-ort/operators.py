@@ -11,7 +11,7 @@ import onnxruntime as ort
 
 
 def collect_models(root, packs, java):
-    for code in ("en", "hi", "kn", "ml", "te"):
+    for code in ("kn", "ml", "te"):
         directory = root / code
         directory.mkdir()
         with zipfile.ZipFile(packs / f"voice-{code}.zip") as archive:
@@ -25,13 +25,6 @@ def collect_models(root, packs, java):
 
     for name in ("nemo80.onnx", "silero-vad-16k.onnx"):
         shutil.copyfile(java / "online/assets/koyal" / name, root / name)
-
-    # Moonshine 0.1.6 also ships an ORT FlatBuffer inside the native library.
-    # ORTM is the file identifier immediately following the root offset.
-    image = (java / "native/build/ortNative/jni/arm64-v8a/libmoonshine.so").read_bytes()
-    if image.count(b"ORTM") != 1 or image.find(b"ORTM") < 4:
-        raise ValueError("Review embedded models in this Moonshine version")
-    (root / "embedded.ort").write_bytes(image[image.index(b"ORTM") - 4:])
 
     # Retain both original operators and portable fusions. Avoid NCHWc and
     # other host-specific layout optimizations on the build machine.

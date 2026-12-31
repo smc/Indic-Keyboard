@@ -8,8 +8,7 @@ import java.util.zip.ZipInputStream
 
 /** Only expected runtime files can be published. The last good version survives failed updates. */
 internal object VoiceArchive {
-    val english = setOf("adapter.ort", "cross_kv.ort", "decoder_kv.ort", "encoder.ort",
-        "frontend.model.ort", "frontend.weights.ort", "streaming_config.json", "tokenizer.bin")
+    val tiny = setOf("model.tzf", "vad.onnx")
     val koyal = setOf("encoder-model.int8.onnx", "decoder_joint-model.int8.onnx",
         "config.json", "vocab.txt")
 

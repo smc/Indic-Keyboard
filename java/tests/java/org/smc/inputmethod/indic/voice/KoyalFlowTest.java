@@ -83,10 +83,27 @@ public class KoyalFlowTest {
         } finally { ui(input::destroy); }
     }
 
-    @Test public void englishSpeechStreamsIntoEditor() throws Exception {
-        float[] audio = fixture("english.pcm");
+    @Test public void withdrawnStreamingDraftRestoresSelection() throws Exception {
+        org.junit.Assume.assumeTrue(new File(context.getFilesDir(), "voice-test/withdrawn-ur.pcm").exists());
         EditorHost host = new EditorHost();
-        LocalVoiceInput input = new LocalVoiceInput(context, host, new LocalVoiceInput.AudioSource() {
+        ui(() -> {
+            host.view.setText("before OLD after");
+            host.view.setSelection(7, 10);
+        });
+        LocalVoiceInput input = streamingInput(host, fixture("withdrawn-ur.pcm"));
+        try {
+            ui(() -> input.start("ur"));
+            assertTrue(host.hidden.await(120, TimeUnit.SECONDS));
+            assertEquals("before OLD after", host.text());
+            ui(() -> {
+                assertEquals(7, host.view.getSelectionStart());
+                assertEquals(10, host.view.getSelectionEnd());
+            });
+        } finally { ui(input::destroy); }
+    }
+
+    private LocalVoiceInput streamingInput(EditorHost host, float[] audio) {
+        return new LocalVoiceInput(context, host, new LocalVoiceInput.AudioSource() {
             int offset;
             public float[] read(AtomicBoolean cancelled, java.util.function.BooleanSupplier stopped) {
                 if (offset == audio.length) return null;
@@ -96,6 +113,11 @@ public class KoyalFlowTest {
             }
             public boolean terminal() { return offset == audio.length; }
         }, null);
+    }
+
+    @Test public void englishSpeechStreamsIntoEditor() throws Exception {
+        EditorHost host = new EditorHost();
+        LocalVoiceInput input = streamingInput(host, fixture("english.pcm"));
         try {
             ui(() -> input.start("en"));
             assertTrue(host.hidden.await(240, TimeUnit.SECONDS));

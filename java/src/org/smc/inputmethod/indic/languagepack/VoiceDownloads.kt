@@ -37,7 +37,7 @@ object VoiceDownloads {
     private var catalog = emptyMap<String, Pack>()
 
     private data class Pack(val code: String, val version: Int, val size: Long, val url: String,
-                            val hash: String, val json: String)
+                            val hash: String, val json: String, val asset: String? = null)
 
     data class State(val installed: Int = 0, val progress: Int? = null, val failed: Boolean = false) {
         val busy get() = progress != null
@@ -51,14 +51,16 @@ object VoiceDownloads {
         }
     }
 
-    private fun dir(code: String) = File(app.noBackupFilesDir, "voices/$code")
+    private fun packCode(code: String) = VoiceTyping.forLanguage(code)?.packCode ?: code
+    private fun packId(code: String) = requireNotNull(VoiceTyping.forLanguage(code)).packId
+    private fun dir(code: String) = File(app.noBackupFilesDir, "voices/${packId(code)}")
     @JvmStatic fun installedDirectory(code: String): File? {
         if (VoiceTyping.forLanguage(code) == null) return null
         val version = state(code).installed
         return if (version > 0) File(dir(code), version.toString()) else null
     }
 
-    private fun pending(code: String) = File(app.noBackupFilesDir, "voice-$code.json")
+    private fun pending(code: String) = File(app.noBackupFilesDir, "voice-${packId(code)}.json")
 
     @JvmStatic fun init(context: Context) {
         if (!VoiceTyping.PREVIEW) return
@@ -67,7 +69,7 @@ object VoiceDownloads {
             val cached = readCatalog()
             val initial = mutableMapOf<String, State>()
             val resume = mutableListOf<Pair<Pack, Long>>()
-            for (code in VoiceTyping.languages) {
+            for (code in VoiceTyping.entries.map { it.packCode }) {
                 val version = VoiceArchive.version(dir(code))
                 val file = pending(code)
                 if (file.exists()) {
@@ -99,33 +101,42 @@ object VoiceDownloads {
         }
     }
 
-    private fun parse(o: JSONObject): Pack {
+    private fun parse(o: JSONObject, bundled: Boolean = false): Pack {
         val code = o.getString("lang")
         val voice = requireNotNull(VoiceTyping.forLanguage(code))
-        require(o.getString("id") == "voice-$code")
+        require(code == voice.packCode)
+        val id = "voice-${voice.packId}"
+        require(o.getString("id") == id)
         require(o.getString("format") == voice.format)
-        val url = o.getString("url")
-        require(url.matches(Regex("https://github[.]com/jishnu7/dictionaries/releases/download/v[0-9]+/voice-$code[.]zip")))
+        val asset = if (bundled && voice.streaming) "tinyasr/$id.zip" else null
+        val url = if (asset != null) "" else o.getString("url")
+        if (asset == null) require(url.matches(Regex("https://github[.]com/jishnu7/dictionaries/releases/download/v[0-9]+/$id[.]zip")))
         val hash = o.getString("sha256")
         require(hash.matches(Regex("[0-9a-f]{64}")))
         val version = o.getInt("version")
         val size = o.getLong("size")
         require(version > 0 && size in 1L..300_000_000L)
-        return Pack(code, version, size, url, hash, o.toString())
+        return Pack(code, version, size, url, hash, o.toString(), asset)
     }
 
     private fun readCatalog(): Map<String, Pack> {
         val result = mutableMapOf<String, Pack>()
-        try {
-            val file = index.indexCacheFile()
-            if (!file.exists()) return result
-            val voices = JSONObject(file.readText()).optJSONArray("voices") ?: return result
+        fun read(json: String, bundled: Boolean) {
+            val voices = JSONObject(json).optJSONArray("voices") ?: return
             for (i in 0 until voices.length()) {
-                val pack = runCatching { parse(voices.getJSONObject(i)) }.getOrNull() ?: continue
+                val pack = runCatching { parse(voices.getJSONObject(i), bundled) }.getOrNull() ?: continue
                 result[pack.code] = pack
             }
+        }
+        try {
+            val file = index.indexCacheFile()
+            if (file.exists()) read(file.readText(), false)
         } catch (e: Exception) {
             Log.w(TAG, "Cannot read cached voice catalog", e)
+        }
+        // Only APK assets can supply local archives. The network index cannot select a path.
+        if (app.assets.list("tinyasr")?.contains("index.json") == true) {
+            app.assets.open("tinyasr/index.json").bufferedReader().use { read(it.readText(), true) }
         }
         return result
     }
@@ -147,15 +158,16 @@ object VoiceDownloads {
     @JvmStatic fun observe(listener: Runnable) { listeners.add(listener) }
     @JvmStatic fun detach(listener: Runnable) { listeners.remove(listener) }
     private fun notifyChanged() = listeners.toList().forEach { it.run() }
-    @JvmStatic fun state(code: String) = states[code] ?: State()
-    fun hasUpdate(code: String) = (catalog[code]?.version ?: 0) > state(code).installed
+    @JvmStatic fun state(code: String) = states[packCode(code)] ?: State()
+    fun hasUpdate(code: String) = (catalog[packCode(code)]?.version ?: 0) > state(code).installed
 
     private fun update(code: String, value: State) {
         states[code] = value
         notifyChanged()
     }
 
-    @JvmStatic fun request(code: String) {
+    @JvmStatic fun request(language: String) {
+        val code = packCode(language)
         if (VoiceTyping.forLanguage(code) == null || state(code).busy) return
         if (!initialized) {
             earlyRequests.add(code)
@@ -169,7 +181,8 @@ object VoiceDownloads {
         }
     }
 
-    @JvmStatic fun cancel(code: String) {
+    @JvmStatic fun cancel(language: String) {
+        val code = packCode(language)
         earlyRequests.remove(code)
         if (waiting.remove(code)) {
             update(code, State(state(code).installed))
@@ -199,8 +212,16 @@ object VoiceDownloads {
         worker.execute {
             if (job.cancelled) return@execute
             try {
+                if (pack.asset != null) {
+                    progress(code, job, LanguagePackDownloadManager.INSTALLING)
+                    app.assets.open(pack.asset).use {
+                        VoiceArchive.install(dir(code), pack.version, pack.hash, VoiceArchive.tiny, it) { job.cancelled }
+                    }
+                    finish(code, job, null)
+                    return@execute
+                }
                 val request = DownloadManager.Request(Uri.parse(pack.url))
-                    .setTitle(app.getString(R.string.voice_prompt_title, java.util.Locale.forLanguageTag(code).displayLanguage))
+                    .setTitle(app.getString(R.string.voice_prompt_title, requireNotNull(VoiceTyping.forLanguage(code)).languageNames()))
                     .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                     .setDestinationInExternalFilesDir(app, "voice-dl", "voice-$code-${System.nanoTime()}.zip")
                 job.id = dm.enqueue(request)
@@ -237,7 +258,7 @@ object VoiceDownloads {
             }
             if (VoiceArchive.version(dir(code)) < pack.version) {
                 progress(code, job, LanguagePackDownloadManager.INSTALLING)
-                val names = if (code == "en") VoiceArchive.english else VoiceArchive.koyal
+                val names = if (VoiceTyping.forLanguage(code)?.streaming == true) VoiceArchive.tiny else VoiceArchive.koyal
                 val uri = checkNotNull(dm.getUriForDownloadedFile(id))
                 checkNotNull(app.contentResolver.openInputStream(uri)).use {
                     VoiceArchive.install(dir(code), pack.version, pack.hash, names, it) { job.cancelled }
@@ -273,7 +294,8 @@ object VoiceDownloads {
         }
     }
 
-    fun remove(code: String) {
+    fun remove(language: String) {
+        val code = packCode(language)
         if (VoiceTyping.forLanguage(code) == null || state(code).busy) return
         update(code, State(state(code).installed, LanguagePackDownloadManager.INSTALLING))
         worker.execute {

@@ -541,7 +541,7 @@ class SetupWizardActivity : AppCompatActivity() {
 
     private fun updateVoicePrimary() {
         val total = selection.sortedSelected().filter { it.mLocale in selectedVoices }
-            .sumOf { VoiceTyping.forLanguage(selection.languageCode(it))?.sizeMb ?: 0 }
+            .mapNotNull { VoiceTyping.forLanguage(selection.languageCode(it)) }.distinct().sumOf { it.sizeMb }
         primaryAction.isEnabled = true
         primaryAction.text = if (total == 0) getString(R.string.voice_continue)
             else getString(R.string.voice_download_size, total)

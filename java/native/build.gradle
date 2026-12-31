@@ -14,12 +14,10 @@ android {
     sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir("ortNative/jni").get().asFile
 }
 
-// Koyal needs 1.24.1 CPU kernels on ARM. Moonshine uses a
-// 1.23.2 compatibility library (native/moonshine_ort.c) with the original SONAME.
-configurations { ortNative; moonNative }
+// Koyal needs 1.24.1 CPU kernels on ARM.
+configurations { ortNative }
 dependencies {
     ortNative 'com.microsoft.onnxruntime:onnxruntime-android:1.24.1@aar'
-    moonNative 'ai.moonshine:moonshine-voice:0.1.6@aar'
 }
 
 def checkedVoiceAar = { configuration, expected ->
@@ -52,10 +50,6 @@ tasks.register('prepareOrtNative', Sync) {
         if (reducedVoiceOrt) exclude 'jni/arm64-v8a/libonnxruntime.so'
         rename 'libonnxruntime.so', 'libkoyalort124.so'
     }
-    from({ checkedVoiceAar(configurations.moonNative,
-            '65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d') }) {
-        include 'jni/*/libmoonshine.so'
-    }
     into layout.buildDirectory.dir('ortNative')
     doLast {
         // Change only the unique, equal-length ELF library name in the pinned
@@ -77,6 +71,13 @@ tasks.register('prepareOrtNative', Sync) {
         }
     }
 }
+tasks.register('prepareTinyAsr', Exec) {
+    def script = rootProject.file('../scripts/tinyasr/build.sh')
+    def output = layout.buildDirectory.dir('tinyasr').get().asFile
+    inputs.file(script)
+    outputs.dir(output)
+    commandLine 'bash', script, output, gradle.startParameter.offline ? 'offline' : 'online'
+}
 tasks.configureEach { task ->
-    if (task.name.contains('NdkBuild') || task.name == 'preBuild') task.dependsOn('prepareOrtNative')
+    if (task.name.contains('NdkBuild') || task.name == 'preBuild') task.dependsOn('prepareOrtNative', 'prepareTinyAsr')
 }

@@ -88,6 +88,7 @@ Other layouts are specific to the languages - do try them out.
         2. Run bash on it using `docker run -it registry.gitlab.com/balasankarc/indic-keyboard:dev bash`
 1. `git clone --recursive git@gitlab.com:indicproject/indic-keyboard.git`
 1. build jni lib `cd native/jni && ndk-build -e "APP_ABI=armeabi-v7a" -C ./`
+1. For online builds install stable Rust and run `rustup target add aarch64-linux-android thumbv7neon-linux-androideabi`. Put Cargo on the build process’s PATH. The first build fetches the pinned TinyASR library source. To build without network access, set `TINYASR_REPO` to a local checkout containing that revision. The F-Droid offline flavor skips Rust.
 1. `cd java`
 1. `gradle assembleDebug` to build the package.
 
