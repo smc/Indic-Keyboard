@@ -77,7 +77,7 @@ object VoiceDownloads {
         app = context.applicationContext
         worker.execute {
             val cached = readCatalog()
-            val previous = listOf("en", "hi").filter {
+            val previous = listOf("en").filter {
                 VoiceArchive.legacyPack(File(app.noBackupFilesDir, "voices"), it) != null
             }
             val initial = mutableMapOf<String, State>()

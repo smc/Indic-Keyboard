@@ -9,10 +9,11 @@ import java.util.Locale
 /** The first language in each multilingual pack identifies its single download. */
 enum class VoiceTyping(@param:StringRes val model: Int, val sizeMb: Int, vararg codes: String) {
     ENGLISH(R.string.voice_tinyasr, 35, "en"),
-    HINDI(R.string.voice_tinyasr, 34, "hi", "mr", "ur"),
+    MARATHI(R.string.voice_tinyasr, 34, "mr", "ur"),
     BENGALI(R.string.voice_tinyasr, 38, "bn"),
     GUJARATI(R.string.voice_tinyasr, 40, "gu", "pa", "or", "as"),
-    TAMIL(R.string.voice_tinyasr, 41, "ta"),
+    HINDI(R.string.voice_koyal, 201, "hi"),
+    TAMIL(R.string.voice_koyal, 201, "ta"),
     KANNADA(R.string.voice_koyal, 201, "kn"),
     MALAYALAM(R.string.voice_koyal, 201, "ml"),
     TELUGU(R.string.voice_koyal, 201, "te");

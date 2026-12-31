@@ -14,13 +14,8 @@ internal object VoiceArchive {
 
     // Beta 1 stored each pack under its language. Never remove unrelated versions or files.
     fun legacyPack(root: File, code: String): File? {
-        val marker = when (code) {
-            "en" -> "encoder.ort"
-            "hi" -> "encoder-model.int8.onnx"
-            else -> return null
-        }
-        val old = File(root, "$code/1")
-        return old.takeIf { File(it, marker).isFile }
+        if (code != "en") return null
+        return File(root, "en/1").takeIf { File(it, "encoder.ort").isFile }
     }
 
     fun retireLegacyPack(root: File, code: String) {

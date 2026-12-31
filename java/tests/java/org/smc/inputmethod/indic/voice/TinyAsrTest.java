@@ -20,18 +20,18 @@ public class TinyAsrTest {
     private final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
     @Test public void routesSharedPacks() {
-        for (String code : new String[]{"hi", "mr", "ur"})
-            assertSame(VoiceTyping.HINDI, VoiceTyping.forLanguage(code));
+        for (String code : new String[]{"mr", "ur"})
+            assertSame(VoiceTyping.MARATHI, VoiceTyping.forLanguage(code));
         for (String code : new String[]{"gu", "or", "as", "pa"})
             assertSame(VoiceTyping.GUJARATI, VoiceTyping.forLanguage(code));
-        for (String code : new String[]{"en", "bn", "ta"})
+        for (String code : new String[]{"en", "bn"})
             assertTrue(VoiceTyping.forLanguage(code).getStreaming());
-        for (String code : new String[]{"kn", "te", "ml"})
+        for (String code : new String[]{"hi", "kn", "te", "ml", "ta"})
             assertFalse(VoiceTyping.forLanguage(code).getStreaming());
         assertNull(VoiceTyping.forLanguage("ne"));
     }
 
-    @Test public void localMarathiInstallAlsoEnablesHindiAndUrdu() throws Exception {
+    @Test public void localMarathiInstallAlsoEnablesUrduOnly() throws Exception {
         org.junit.Assume.assumeTrue(java.util.Arrays.asList(context.getAssets().list("tinyasr"))
                 .contains("index.json"));
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
@@ -39,12 +39,13 @@ public class TinyAsrTest {
         java.util.concurrent.atomic.AtomicReference<File> installed = new java.util.concurrent.atomic.AtomicReference<>();
         for (int i = 0; i < 300 && installed.get() == null; i++) {
             Thread.sleep(100);
-            runner.runOnMainSync(() -> installed.set(VoiceDownloads.installedDirectory("hi")));
+            runner.runOnMainSync(() -> installed.set(VoiceDownloads.installedDirectory("mr")));
         }
         assertNotNull(installed.get());
         assertTrue(new File(installed.get(), "model.tzf").isFile());
         runner.runOnMainSync(() -> {
-            assertEquals(installed.get(), VoiceDownloads.installedDirectory("mr"));
+            assertNotEquals(installed.get(), VoiceDownloads.installedDirectory("hi"));
+            assertFalse(VoiceDownloads.needsReplacement("hi"));
             assertEquals(installed.get(), VoiceDownloads.installedDirectory("ur"));
         });
     }
@@ -83,6 +84,6 @@ public class TinyAsrTest {
                 kotlin.io.FilesKt.deleteRecursively(dir);
             }
         }
-        assertEquals(10, languages.size());
+        assertEquals(8, languages.size());
     }
 }

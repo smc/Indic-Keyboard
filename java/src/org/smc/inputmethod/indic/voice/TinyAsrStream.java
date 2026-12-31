@@ -16,8 +16,8 @@ final class TinyAsrStream implements AutoCloseable {
 
     TinyAsrStream(String path, String code, Output output) {
         this.output = output;
-        // These packs also contain code-mixed variants.
-        String lang = code.equals("hi") || code.equals("mr") ? code + "-Deva" : code;
+        // The Marathi pack also contains code-mixed variants.
+        String lang = code.equals("mr") ? code + "-Deva" : code;
         handle = load(path, lang);
     }
 

@@ -127,6 +127,21 @@ public class KoyalFlowTest {
         } finally { ui(input::destroy); }
     }
 
+    // Staged test packs and prerecorded PCM only. Never access the microphone.
+    @Test public void hindiAndTamilUseKoyal() throws Exception {
+        for (String code : new String[]{"hi", "ta"}) {
+            org.junit.Assume.assumeTrue(new File(context.getFilesDir(), "voice-test/" + code + ".pcm").isFile());
+            AtomicReference<File> model = new AtomicReference<>();
+            ui(() -> model.set(org.smc.inputmethod.indic.languagepack.VoiceDownloads.installedDirectory(code)));
+            assertEquals(new File(context.getNoBackupFilesDir(), "voices/" + code + "/1"), model.get());
+            try (KoyalRecognizer recognizer = new KoyalRecognizer(model.get(), KoyalModel.frontend(context))) {
+                String text = recognizer.recognize(fixture(code + ".pcm"), new AtomicBoolean());
+                int start = code.equals("hi") ? 0x0900 : 0x0b80;
+                assertTrue(code + " expected native script", text.codePoints().anyMatch(c -> c >= start && c < start + 128));
+            }
+        }
+    }
+
     // Run on physical ARM64 as well. Emulator translation masked the 1.23.2
     // regression where VAD detected speech but the Koyal encoder returned blanks.
     @Test public void malayalamAfterEnglishUsesIndependentRuntime() throws Exception {

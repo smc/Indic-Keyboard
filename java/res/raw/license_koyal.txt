@@ -13,6 +13,9 @@ https://huggingface.co/adalat-ai/koyal-kn-120m-1.0-onnx/tree/6ec535ac40b50f7046f
 Koyal 120M (Malayalam) by Adalat AI
 https://huggingface.co/adalat-ai/koyal-ml-120m-1.0-onnx/tree/ed18dec018d95dd099ce22dbd6e951dd1e28bf55/
 
+Koyal 120M (Tamil) by Adalat AI
+https://huggingface.co/adalat-ai/koyal-ta-120m-1.0-onnx/tree/7770d30df8f11f6a9ecd2550defd94e05e3a6522/
+
 Koyal 120M (Telugu) by Adalat AI
 https://huggingface.co/adalat-ai/koyal-te-120m-1.0-onnx/tree/0b92030b0a224cbdbfc55991cbe2be50eb1a7e67/
 
