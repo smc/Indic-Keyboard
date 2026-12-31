@@ -2488,7 +2488,8 @@ public class LatinIME extends InputMethodService implements KeyboardActionListen
         final EditorInfo editor = getCurrentInputEditorInfo();
         final android.view.inputmethod.InputConnection connection = getCurrentInputConnection();
         if (editor == null || connection == null) return;
-        final String message = getString(R.string.voice_download_prompt, voice.getSizeMb());
+        final String message = getString(VoiceDownloads.needsReplacement(code)
+                ? R.string.voice_replace_prompt : R.string.voice_download_prompt, voice.getSizeMb());
         final androidx.appcompat.app.AlertDialog prompt = new MaterialAlertDialogBuilder(pickerDialogContext())
                 .setTitle(getString(R.string.voice_prompt_title, locale.getDisplayLanguage()))
                 .setMessage(message)

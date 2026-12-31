@@ -12,6 +12,24 @@ internal object VoiceArchive {
     val koyal = setOf("encoder-model.int8.onnx", "decoder_joint-model.int8.onnx",
         "config.json", "vocab.txt")
 
+    // Beta 1 stored each pack under its language. Never remove unrelated versions or files.
+    fun legacyPack(root: File, code: String): File? {
+        val marker = when (code) {
+            "en" -> "encoder.ort"
+            "hi" -> "encoder-model.int8.onnx"
+            else -> return null
+        }
+        val old = File(root, "$code/1")
+        return old.takeIf { File(it, marker).isFile }
+    }
+
+    fun retireLegacyPack(root: File, code: String) {
+        val old = legacyPack(root, code) ?: return
+        val current = File(root, "tiny-$code")
+        val installed = File(current, version(current).toString())
+        if (tiny.all { File(installed, it).length() > 0 }) old.deleteRecursively()
+    }
+
     fun version(dir: File): Int = dir.listFiles()?.mapNotNull {
         if (it.isDirectory) it.name.toIntOrNull() else null
     }?.maxOrNull() ?: 0

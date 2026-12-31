@@ -452,7 +452,10 @@ public final class LocalVoiceInput {
         if(!ok) { finish(false, Failure.INSERTION_FAILED); message("This editor does not support provisional voice text."); return; }
         s.draft=(terminal || withdrawn)?null:text;
         if (s.draft==null) s.replacedSelection=null;
-        if(terminal)s.inserted++;
+        if (terminal) {
+            if (s.streaming && s.inserted == 0 && testAudio == null) VoiceDownloads.onVoiceInserted(s.code);
+            s.inserted++;
+        }
         s.before=string(connection.getTextBeforeCursor(64,0));
         s.after=string(connection.getTextAfterCursor(64,0));
         s.selection=string(connection.getSelectedText(0));

@@ -98,4 +98,28 @@ public class VoiceArchiveTest {
             files.remove(name);
         }
     }
+
+    @Test public void betaOneRetirementRequiresCompleteReplacementAndPreservesOtherPacks() throws Exception {
+        File root = temp.newFolder();
+        for (String code : new String[]{"en", "hi", "ml"}) {
+            File old = new File(root, code + "/1");
+            assertTrue(old.mkdirs());
+            assertTrue(new File(old, code.equals("en") ? "encoder.ort" : "encoder-model.int8.onnx").createNewFile());
+        }
+        for (String code : new String[]{"en", "hi"}) {
+            File old = archive.legacyPack(root, code);
+            assertNotNull(old);
+            File current = new File(root, "tiny-" + code + "/1");
+            assertTrue(current.mkdirs());
+            java.nio.file.Files.write(new File(current, "model.tzf").toPath(), new byte[]{1});
+            archive.retireLegacyPack(root, code);
+            assertTrue(old.exists());
+            java.nio.file.Files.write(new File(current, "vad.onnx").toPath(), new byte[]{1});
+            archive.retireLegacyPack(root, code);
+            assertFalse(old.exists());
+            assertTrue(current.exists());
+        }
+        assertNull(archive.legacyPack(root, "ml"));
+        assertTrue(new File(root, "ml/1").exists());
+    }
 }

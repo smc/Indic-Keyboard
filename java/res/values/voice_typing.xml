@@ -24,6 +24,7 @@
         <item>local</item>
         <item>system</item>
     </string-array>
+    <string name="voice_replace_prompt">This update needs a new voice pack (%1$d MB). Recording starts after download. The old pack will be removed after your first successful dictation.</string>
     <string name="voice_download_prompt">Download %1$d MB for offline voice typing. Recording starts when the download finishes.</string>
     <string name="voice_prompt_ready">Ready</string>
     <string name="voice_unsupported">Offline voice typing is unavailable for this language. You can choose System in Voice input settings.</string>

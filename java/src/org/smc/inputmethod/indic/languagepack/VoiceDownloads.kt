@@ -24,6 +24,16 @@ object VoiceDownloads {
     private val listeners = mutableSetOf<Runnable>()
     // A tap during cold start must not enqueue a second copy of a persisted job.
     private var initialized = false
+    private val legacy = mutableSetOf<String>()
+    @JvmStatic fun needsReplacement(code: String) = code in legacy && state(code).installed == 0
+
+    // Called on the main thread only after the editor accepted final text.
+    @JvmStatic fun onVoiceInserted(code: String) {
+        val pack = packCode(code)
+        if (legacy.remove(pack)) worker.execute {
+            VoiceArchive.retireLegacyPack(File(app.noBackupFilesDir, "voices"), pack)
+        }
+    }
     private val earlyRequests = mutableSetOf<String>()
     // The main thread owns the map. The single worker owns each DownloadManager ID
     // and all pending files, so cancelling and retrying cannot delete a newer job.
@@ -67,6 +77,9 @@ object VoiceDownloads {
         app = context.applicationContext
         worker.execute {
             val cached = readCatalog()
+            val previous = listOf("en", "hi").filter {
+                VoiceArchive.legacyPack(File(app.noBackupFilesDir, "voices"), it) != null
+            }
             val initial = mutableMapOf<String, State>()
             val resume = mutableListOf<Pair<Pack, Long>>()
             for (code in VoiceTyping.entries.map { it.packCode }) {
@@ -88,6 +101,7 @@ object VoiceDownloads {
             main.post {
                 if (catalog.isEmpty()) catalog = cached
                 for ((code, value) in initial) if (code !in states) states[code] = value
+                legacy.addAll(previous)
                 initialized = true
                 for ((pack, id) in resume) {
                     val job = Job().apply { this.id = id }
