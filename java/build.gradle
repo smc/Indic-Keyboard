@@ -57,8 +57,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 21
         targetSdk = 37
-        versionCode = 230
-        versionName = "5.0-beta1"
+        versionCode = 240
+        versionName = "5.0-beta2"
         // Enable local dictation for the online beta. The bundled flavor uses system voice input.
         buildConfigField "boolean", "VOICE_PACK_PREVIEW",
                 providers.gradleProperty("voicePackPreview").orElse("true").get().toBoolean().toString()
